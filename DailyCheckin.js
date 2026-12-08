@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         每日签到集合 · 陆柒
 // @namespace    Luqi.DailyCheckin
-// @version      1.0.1
-// @description  WorkBuddy、V2EX、WPS 灵犀后台签到集合，统一飞书/浏览器通知
+// @version      1.1.0
+// @description  WorkBuddy、V2EX、WPS 灵犀后台签到集合，独立登录诊断与统一飞书/浏览器通知
 // @author       陆柒（集合整合）；WorkBuddy 原作者 kfcsiko；WPS 灵犀原作者 tfsn20 (MIT)
 // @crontab      * 8-23 once * *
 // @grant        GM_xmlhttpRequest
@@ -15,6 +15,7 @@
 // @connect      api.chuckfang.com
 // @connect      open.feishu.cn
 // @connect      www.v2ex.com
+// @connect      v2ex.com
 // @connect      lingxi.kdocs.cn
 // @connect      account.kdocs.cn
 // ==/UserScript==
@@ -23,10 +24,10 @@
 Config:
     RunMode:
         title: 运行模式
-        description: 测试模式仅发送浏览器及飞书测试通知，不访问签到接口。测试后请切回正常签到。
+        description: 登录诊断仅查询状态，不领取奖励；单站模式仅执行指定站点；测试完成后请切回正常签到。
         type: select
         default: 正常签到
-        values: [正常签到, 仅测试通知]
+        values: [正常签到, 仅检测登录状态, 仅执行 WorkBuddy, 仅执行 V2EX, 仅执行 WPS 灵犀, 仅测试通知]
     WorkBuddy:
         title: WorkBuddy 签到
         type: select
@@ -37,6 +38,12 @@ Config:
         type: select
         default: 开启
         values: [开启, 关闭]
+    V2EXHost:
+        title: V2EX 登录域名
+        description: 选择与当前已登录的网站一致的域名；不同域名的会话可能不同。
+        type: select
+        default: www.v2ex.com
+        values: [www.v2ex.com, v2ex.com]
     WPS:
         title: WPS 灵犀签到
         type: select
@@ -137,7 +144,7 @@ function pushToMeow(title, content) {
             GM_log(`喵推送成功: ${title}`);
             resolve(true);
           } else {
-            GM_log(`喵推送失败: ${resp.status} ${resp.responseText}`);
+            log(`喵推送失败: HTTP ${resp.status}`, "warn");
             resolve(false);
           }
         } catch (e) {
@@ -145,7 +152,7 @@ function pushToMeow(title, content) {
           resolve(false);
         }
       },
-      onerror: (err) => { GM_log(`喵推送错误: ${err}`); resolve(false); },
+      onerror: (err) => { log("喵推送网络错误", "warn"); resolve(false); },
       ontimeout: () => { GM_log(`喵推送超时`); resolve(false); },
       onabort: () => resolve(false)
     });
@@ -174,7 +181,7 @@ function pushToWeWork(title, content) {
             GM_log(`企业微信推送成功: ${title}`);
             resolve(true);
           } else {
-            GM_log(`企业微信推送失败: ${json.errmsg}`);
+            log("企业微信推送失败: HTTP " + resp.status, "warn");
             resolve(false);
           }
         } catch (e) {
@@ -182,7 +189,7 @@ function pushToWeWork(title, content) {
           resolve(false);
         }
       },
-      onerror: (err) => { GM_log(`企业微信错误: ${err}`); resolve(false); },
+      onerror: (err) => { log("企业微信网络错误", "warn"); resolve(false); },
       ontimeout: () => { GM_log(`企业微信超时`); resolve(false); },
       onabort: () => resolve(false)
     });
@@ -377,7 +384,7 @@ function result(state, message) { return { state, message }; }
 function workBuddyInfo(st) {
   return (st.streakDays ? `，连续 ${st.streakDays} 天` : "");
 }
-async function checkWorkBuddy() {
+async function checkWorkBuddy(diagnostic = false) {
   let st = null;
   for (const path of STATUS_PATHS) {
     const r = await post(path);
@@ -390,6 +397,7 @@ async function checkWorkBuddy() {
     }
   }
   if (!st) return result("failed", "状态查询失败，请查看日志");
+  if (diagnostic) return result("ready", "登录状态有效；" + (st.todayCheckedIn ? "今日已领取" : "今日待领取") + workBuddyInfo(st));
   if (st.todayCheckedIn) return result("already", "今日已领取" + workBuddyInfo(st));
   for (const path of CLAIM_PATHS) {
     const r = await post(path);
@@ -407,61 +415,74 @@ async function checkWorkBuddy() {
   return result("failed", "领取接口不可用");
 }
 
-// V2EX：独立实现公开每日任务流程，不读取或导出 Cookie。
-const V2_ORIGIN = "https://www.v2ex.com";
-const V2_DAILY = V2_ORIGIN + "/mission/daily";
-function v2Get(url) {
+// 仅复用浏览器已有会话。不读取 Cookie、账号密码或登录 Token。
+function safeRequest(label, options) {
   return new Promise(resolve => {
-    GM_xmlhttpRequest({method:"GET", url, anonymous:false, timeout:20000,
-      headers:{Accept:"text/html,application/xhtml+xml", Referer:V2_DAILY},
-      onload:r=>resolve({status:r.status, html:r.responseText || "", finalUrl:r.finalUrl || url}),
-      onerror:()=>resolve({status:0,html:""}), ontimeout:()=>resolve({status:0,html:""}), onabort:()=>resolve({status:0,html:""})});
+    let settled = false;
+    const finish = r => { if (!settled) { settled = true; resolve(r); } };
+    const fail = reason => finish({status:0, html:"", body:null, finalUrl:"", error:reason});
+    try {
+      GM_xmlhttpRequest({ ...options, anonymous:false, timeout:options.timeout || 20000,
+        onload:r=>{let body=null; const html=typeof r.responseText==="string"?r.responseText:"";
+          try{body=JSON.parse(html);}catch(_){}
+          finish({status:Number(r.status)||0,html,body,finalUrl:r.finalUrl||options.url,error:""});},
+        onerror:()=>fail("网络错误或站点权限不足"),ontimeout:()=>fail("请求超时"),onabort:()=>fail("请求中止")});
+    } catch (_) { fail("脚本猫请求调用失败，请检查站点权限"); }
+  }).then(r=>{
+    let destination="未知";
+    try {destination=new URL(r.finalUrl).hostname;}catch(_){}
+    log(`${label}：HTTP ${r.status}，响应=${r.body!==null?"JSON":r.html?"文本/HTML":"空"}，最终域名=${destination}${r.error?"，"+r.error:""}`);
+    return r;
   });
 }
-function v2Parse(r) {
-  if (/\/signin(?:[/?#]|$)|\/login(?:[/?#]|$)/i.test(r.finalUrl || "") || /你要查看的页面需要先登录|请先登录|需要登录后才能/.test(r.html)) return {state:"login"};
-  if (r.status === 401) return {state:"login"};
-  if (r.status < 200 || r.status >= 300) return {state:"failed", message:`HTTP ${r.status}，可能是网络或访问限制`};
-  // 不尝试绕过站点安全验证。
-  if (/请用一个干净安装的浏览器重试|浏览器有一些奇奇怪怪的设置|cf-chl-|Just a moment\.\.\./i.test(r.html)) return {state:"failed", message:"站点要求浏览器验证，请手动打开 V2EX 检查"};
-  const text = r.html.replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/\s+/g," ");
-  const streak = text.match(/已连续登录\s*(\d+)\s*天/);
-  const reward = text.match(/已成功领取每日登录奖励\s*(\d+)\s*铜币/);
-  const token = r.html.match(/\/mission\/daily\/redeem\?once=(\d+)/);
-  const done = /每日登录奖励已(?:领取|发放)|已成功领取每日登录奖励|今天的登录奖励已经领取过了/.test(text);
-  return {state: done ? "already" : token ? "ready" : "unknown", token:token && token[1], streak:streak && streak[1], reward:reward && reward[1]};
+function isLoginPage(r) {
+  let path="";try{path=new URL(r.finalUrl).pathname;}catch(_){}
+  return /(?:^|\/)(?:signin|login|passport)(?:[\/]|$)/i.test(path) ||
+    /你要查看的页面需要先登录|需要登录后才能|请先登录|<form[^>]+action=["'][^"']*\/signin/i.test(r.html||"");
 }
-function v2Info(p) { return p.streak ? `，连续 ${p.streak} 天` : ""; }
-async function checkV2EX() {
-  const first = v2Parse(await v2Get(V2_DAILY));
-  if (first.state === "login") return result("login", "请重新登录 www.v2ex.com");
-  if (first.state === "already") return result("already", "今日已领取" + v2Info(first));
-  if (first.state !== "ready") return result("failed", first.message || "未找到领取入口，可能尚未到奖励刷新时间或页面已变化");
-  const redeem = v2Parse(await v2Get(V2_ORIGIN + "/mission/daily/redeem?once=" + first.token));
-  if (redeem.state === "login") return result("login", "领取时登录失效，请重新登录");
-  if (redeem.state === "already") return result("success", "领取已确认" + (redeem.reward ? `，+${redeem.reward} 铜币` : "（铜币数未返回）") + v2Info(redeem));
-  const verify = v2Parse(await v2Get(V2_DAILY));
-  if (verify.state === "already") return result("success", "领取已确认（铜币数未返回）" + v2Info(verify));
-  if (verify.state === "login") return result("login", "核验时登录失效，请重新登录");
-  return result("failed", redeem.message || verify.message || "未能确认领取结果，请打开每日任务页面查看");
+function isChallenge(r) {
+  return /请用一个干净安装的浏览器重试|浏览器有一些奇奇怪怪的设置|cf-chl-|Just a moment\.\.\.|Checking your browser/i.test(r.html||"");
+}
+function v2Origin(){return "https://"+getConfig("V2EXHost","www.v2ex.com",["www.v2ex.com","v2ex.com"]);}
+function v2Daily(){return v2Origin()+"/mission/daily";}
+function v2Get(url) {
+  return safeRequest("V2EX "+(url.includes("/redeem?")?"领取":"每日任务"),{method:"GET",url,
+    headers:{Accept:"text/html,application/xhtml+xml",Referer:v2Daily()}});
+}
+function v2Parse(r) {
+  if (isChallenge(r)) return {state:"blocked",message:"站点要求浏览器验证，请在正常网页中完成验证后重试"};
+  if (r.status===401 || isLoginPage(r)) return {state:"login"};
+  if (r.status===403 || r.status===429) return {state:"blocked",message:`HTTP ${r.status}，访问受限，请手动检查网页`};
+  if(r.status<200||r.status>=300) return {state:"failed",message:r.error||`HTTP ${r.status}`};
+  const text=r.html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi," ").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/\s+/g," ");
+  const streak=text.match(/(?:已)?连续(?:登录|签到)\s*(\d+)\s*天/);
+  const reward=text.match(/已成功领取每日登录奖励\s*(\d+)\s*铜币/);
+  const token=r.html.match(/\/mission\/daily\/redeem\?once=(\d+)/);
+  const done=/每日登录奖励已(?:领取|发放)|已成功领取每日登录奖励|今天的登录奖励已经领取过了/.test(text);
+  return {state:done?"already":token?"ready":"unknown",token:token&&token[1],streak:streak&&streak[1],reward:reward&&reward[1]};
+}
+function v2Info(p){return p.streak?`，连续 ${p.streak} 天`:"";}
+function v2Failure(p){return result(p.state==="login"?"login":p.state==="blocked"?"blocked":"failed",(p.state==="login"?"未取得登录会话，请在当前浏览器登录并确认域名":p.message||"未识别领取入口或已签到标记，请核对网页")+"\n"+v2Daily());}
+async function checkV2EX(diagnostic=false){
+  const first=v2Parse(await v2Get(v2Daily()));
+  if(diagnostic && ["ready","already"].includes(first.state))return result("ready","登录状态有效；"+(first.state==="already"?"今日已领取":"今日待领取")+v2Info(first));
+  if(first.state==="already")return result("already","今日已领取"+v2Info(first));
+  if(first.state!=="ready")return v2Failure(first);
+  const redeem=v2Parse(await v2Get(v2Origin()+"/mission/daily/redeem?once="+first.token));
+  if(["login","blocked"].includes(redeem.state))return v2Failure(redeem);
+  if(redeem.state==="already")return result("success","领取已确认"+(redeem.reward?`，+${redeem.reward} 铜币`:"（铜币数未返回）")+v2Info(redeem));
+  const verify=v2Parse(await v2Get(v2Daily()));
+  if(verify.state==="already")return result("success","领取已确认（铜币数未返回）"+v2Info(verify));
+  return v2Failure(verify);
 }
 
 // WPS 灵犀：基于 tfsn20 提供的 v1.1.0 (MIT) 接口流程改编。
 // 仅利用浏览器现有登录态，不读取或传输 Cookie 到通知渠道。
 const WPS_ORIGIN = "https://lingxi.kdocs.cn";
-function wpsRequest(method, url) {
-  return new Promise(resolve => {
-    GM_xmlhttpRequest({method, url, anonymous:false, timeout:10000,
-      headers:{"Content-Type":"application/json", Referer:WPS_ORIGIN+"/", Origin:WPS_ORIGIN},
-      onload:r=>{
-        let body=null;
-        try {body=JSON.parse(r.responseText);} catch(e) {}
-        resolve({status:r.status,body});
-      },
-      onerror:()=>resolve({status:0,body:null}),
-      ontimeout:()=>resolve({status:0,body:null}),
-      onabort:()=>resolve({status:0,body:null})});
-  });
+function wpsRequest(method,url) {
+  const label=url.includes("/auth/check")?"登录校验":url.includes("/claim")?"领取":"算力余额";
+  return safeRequest("WPS "+label,{method,url,timeout:10000,
+    headers:{"Content-Type":"application/json",Referer:WPS_ORIGIN+"/",Origin:WPS_ORIGIN}});
 }
 function wpsDate() {
   // WPS 每日任务按北京时间日期缓存，不受电脑所在时区影响。
@@ -469,25 +490,37 @@ function wpsDate() {
 }
 function wpsOk(r) {return r.status>=200 && r.status<300 && r.body && r.body.result==="ok";}
 function wpsLoginError(r) {
-  return [401,403].includes(r.status) || !!(r.body && /未登录|登录(?:已)?过期|登录失效|请先登录|not[_ ]?logged[_ ]?in|unauthorized|login[_ ]?required/i.test(String(r.body.msg || r.body.result || "")));
+  return r.status===401 || isLoginPage(r) || !!(r.body && /未登录|登录(?:已)?过期|登录失效|请先登录|not[_ ]?logged[_ ]?in|unauthorized|login[_ ]?required/i.test(String(r.body.msg || r.body.result || "")));
 }
 function wpsNumber(v) {return typeof v==="number" && Number.isFinite(v) || typeof v==="string" && /^\d+(?:\.\d+)?$/.test(v) ? String(v) : null;}
-async function checkWPS() {
+async function checkWPS(diagnostic=false) {
   const auth=await wpsRequest("POST","https://account.kdocs.cn/p/auth/check");
-  log("WPS 登录校验：HTTP "+auth.status);
-  if (wpsLoginError(auth)) return result("login","请重新登录 lingxi.kdocs.cn");
-  if (!wpsOk(auth)) {
-    if (auth.status>=200 && auth.status<300 && auth.body) return result("failed","登录校验未通过，请检查 WPS 网页登录状态");
-    return result("failed",`登录校验请求失败（HTTP ${auth.status}）`);
+  // Independent activity-domain probe: the account-domain and activity-domain sessions can differ.
+  const balanceProbe=await wpsRequest("GET",WPS_ORIGIN+"/api/public/v1/credits/balance");
+  const balanceValid=wpsOk(balanceProbe)&&balanceProbe.body.data && wpsNumber(balanceProbe.body.data.total_balance)!==null;
+  const authValid=wpsOk(auth);
+  if(diagnostic) {
+    if(authValid&&balanceValid)return result("ready","账号及灵犀活动会话均有效；余额查询正常（未签到）");
+    if(balanceValid)return result("ready","灵犀余额接口授权有效；账号域校验未通过（未签到）");
+    if(wpsLoginError(balanceProbe)||wpsLoginError(auth))return result("login","账号或灵犀活动会话未通过，请在当前浏览器登录\n"+WPS_ORIGIN+"/");
+    if([403,429].includes(auth.status)||[403,429].includes(balanceProbe.status)||isChallenge(auth)||isChallenge(balanceProbe))return result("blocked","账号或灵犀接口访问受限，请检查网页\n"+WPS_ORIGIN+"/");
+    return result("failed",`账号校验 HTTP ${auth.status}；余额 HTTP ${balanceProbe.status}，${auth.error||balanceProbe.error||"授权状态未确认"}`);
   }
-  const account=auth.body.userid ?? auth.body.data?.userid;
+  if(!authValid&&!balanceValid){
+    if(wpsLoginError(auth)||wpsLoginError(balanceProbe))return result("login","请在当前浏览器重新登录\n"+WPS_ORIGIN+"/");
+    if([403,429].includes(auth.status)||[403,429].includes(balanceProbe.status)||isChallenge(auth)||isChallenge(balanceProbe))return result("blocked","访问受限，请先检查 WPS 网页");
+    return result("failed",`登录校验 HTTP ${auth.status}；余额 HTTP ${balanceProbe.status}，${auth.error||balanceProbe.error||"授权状态未确认"}`);
+  }
+  if(!authValid) log("WPS 账号域校验未通过，但活动域余额接口已确认授权；不使用账号缓存", "warn");
+  const account=authValid?(auth.body.userid ?? auth.body.data?.userid):null;
   // 仅在有稳定账号标识时使用本地缓存，防止切换账号后误跳过。
   const cacheKey=account==null || account==="" ? null : "WPS.lastCheckin."+encodeURIComponent(String(account));
   const day=wpsDate();
   if(cacheKey) {try {if(GM_getValue(cacheKey,"")===day) return result("already","今日已签到（本地成功记录）");} catch(e) {log("WPS 缓存读取失败", "warn");}}
   const claim=await wpsRequest("POST",WPS_ORIGIN+"/api/public/v1/tasks/daily_check_in/claim");
   log("WPS 领取：HTTP "+claim.status);
-  if(wpsLoginError(claim)) return result("login","领取时登录失效，请重新登录 WPS 网页端");
+  if(wpsLoginError(claim)) return result("login","领取时登录失效，请重新登录 WPS 网页端\n"+WPS_ORIGIN+"/");
+  if([403,429].includes(claim.status)||isChallenge(claim))return result("blocked","领取接口访问受限，请检查 WPS 网页");
   const mark=()=>{if(cacheKey) {try {GM_setValue(cacheKey,day);} catch(e) {log("WPS 缓存保存失败", "warn");}}};
   if(!wpsOk(claim)) {
     const msg=String(claim.body?.msg || claim.body?.result || "");
@@ -514,35 +547,34 @@ const TASKS = [
   {id:"V2EX", name:"V2EX", run:checkV2EX},
   {id:"WPS", name:"WPS 灵犀", run:checkWPS},
 ];
-const STATE_LABEL = {success:"✅ 成功",already:"☑️ 已签到",login:"🔑 登录失效",failed:"❌ 失败",disabled:"⏸ 已关闭"};
-async function main() {
-  log("v1.0.1 开始执行，任务数=" + TASKS.length);
-  if (getConfig("RunMode", "正常签到", ["正常签到", "仅测试通知"]) === "仅测试通知") {
-    await notifyWithPush("每日签到集合 · WorkBuddy / V2EX / WPS", "通知测试成功触发；没有访问签到接口。", false, true);
-    return "notification-test";
+const STATE_LABEL = {success:"✅ 成功",already:"☑️ 已签到",ready:"✅ 登录有效",login:"🔑 登录未通过",blocked:"⚠️ 访问受限",failed:"❌ 失败",disabled:"⏸ 已关闭",skipped:"— 未选择"};
+const MODES=["正常签到","仅检测登录状态","仅执行 WorkBuddy","仅执行 V2EX","仅执行 WPS 灵犀","仅测试通知"];
+async function main(){
+  const mode=getConfig("RunMode","正常签到",MODES), diagnostic=mode==="仅检测登录状态";
+  log("v1.1.0 开始执行，模式="+mode);
+  if(mode==="仅测试通知"){
+    await notifyWithPush("每日签到集合 · 通知测试","v1.1.0 通知测试；未访问任何签到接口。",false,true);return "notification-test";
   }
-  const rows = [];
-  for (const task of TASKS) {
+  const selected={"仅执行 WorkBuddy":"WorkBuddy","仅执行 V2EX":"V2EX","仅执行 WPS 灵犀":"WPS"}[mode];
+  const rows=[];
+  for(const task of TASKS){
     let r;
-    if (getConfig(task.id,"开启",["开启","关闭"]) === "关闭") r = result("disabled","未执行");
-    else {
-      try { log("开始：" + task.name); r = await task.run(); }
-      catch (e) { r = result("failed","执行异常，请检查脚本运行环境"); }
-    }
-    rows.push({name:task.name,...r});
-    log(`${task.name}：${STATE_LABEL[r.state]} ${r.message}`);
+    if(selected&&selected!==task.id)r=result("skipped","本轮未选择");
+    else if(!selected&&getConfig(task.id,"开启",["开启","关闭"])==="关闭")r=result("disabled","未执行");
+    else {try{log("开始："+task.name);r=await task.run(diagnostic);}catch(_){r=result("failed","执行异常，请查看脚本猫日志及站点权限");}}
+    rows.push({name:task.name,...r});log(`${task.name}：${STATE_LABEL[r.state]} ${r.message}`);
   }
-  const count = s => rows.filter(r => r.state === s).length;
-  const failed = count("failed") + count("login");
-  const text = `成功 ${count("success")} | 已签到 ${count("already")} | 失败 ${failed} | 关闭 ${count("disabled")}\n\n` + rows.map(r=>`${STATE_LABEL[r.state]} ${r.name}\n${r.message}`).join("\n\n");
-  try {
-    const record = {at:new Date().toISOString(),rows};
-    const history = GM_getValue("collection.history",[]);
-    GM_setValue("collection.history",[record,...(Array.isArray(history)?history:[])].slice(0,30));
-    GM_setValue("collection.lastResult",record);
-  } catch(e) {log("保存历史失败", "warn");}
-  await notify("每日签到集合 · WorkBuddy / V2EX / WPS",text,failed>0);
-  if (failed) throw new 错误(`签到集合：${failed} 项未成功，请查看日志`);
+  const count=s=>rows.filter(r=>r.state===s).length;
+  const failed=count("failed")+count("login")+count("blocked");
+  const summary=diagnostic?`登录有效 ${count("ready")} | 未通过 ${failed}`:`成功 ${count("success")} | 已签到 ${count("already")} | 失败 ${failed}`;
+  const text=summary+` | 未执行 ${count("disabled")+count("skipped")}\n\n`+rows.map(r=>`${STATE_LABEL[r.state]} ${r.name}\n${r.message}`).join("\n\n");
+  try{
+    const record={at:new Date().toISOString(),mode,rows};
+    if(diagnostic){GM_setValue("collection.lastLoginDiagnostic",record);}else{
+      const history=GM_getValue("collection.history",[]);GM_setValue("collection.history",[record,...(Array.isArray(history)?history:[])].slice(0,30));GM_setValue("collection.lastResult",record);}
+  }catch(_){log("保存历史失败","warn");}
+  await notify("每日签到集合 · "+(diagnostic?"登录诊断":mode),text,failed>0);
+  if(failed)throw new Error(`签到集合：${failed} 项未通过，请查看日志`);
   return "done";
 }
 return main();
