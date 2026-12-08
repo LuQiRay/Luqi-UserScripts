@@ -11,7 +11,7 @@
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-end
-// @version  2.4.3
+// @version  2.4.4
 // @homepageURL https://github.com/LuQiRay/Luqi-UserScripts
 // @supportURL  https://github.com/LuQiRay/Luqi-UserScripts/issues
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
@@ -508,6 +508,7 @@
   }
   // V2.4: local release notes. No startup requests or update popups.
   const AC_RELEASES = [
+  ["2.4.4", "性能与稳定性优化", ["后台暂停常规净化扫描，减少重复 DOM 查询和无效属性写入。", "优化移动端嵌套结果识别及批处理，保留原有功能。"]],
   ["2.4.3", "百度桌面追加净化", ["隐藏百度桌面搜索页右侧“下载百度App”推广模块。", "补充匹配 tpl=app/qrcode 及相关右侧二维码下载组件，不影响正常搜索结果。"]],
   ["2.4.2", "网页工具增强", ["新增网页长图、图片提取及自动滚动。", "精简旧版历史注释，保留原作者版权及开源许可。"]],
   ["2.4.1", "快捷工具", ["新增网页二维码（本地生成）、网页自动刷新、标题及链接复制。", "自动刷新默认关闭，仅当前标签页及网址，保留原有搜索及净化功能。"]],
@@ -738,22 +739,15 @@
     }, findTick = 200, clearAfterFind = true, timeout = 20000 * 1000, errCallback) => {
       if (findTick < 20) findTick = 20
       let count = timeout / findTick
-      let t_id = null
+      let t_id = null, busy = false, expired = false
       const firstSuccess = await mainRunFunc()
-      if (!clearAfterFind || !firstSuccess) {
+      if (!expired && (!clearAfterFind || !firstSuccess)) {
         t_id = setInterval(mainRunFunc, findTick);
       }
 
       async function strRun() {
-        let hasFind = false
-        let selectRes = document.querySelectorAll(selector);
-        if (selectRes.length <= 0) {
-          hasFind = false
-        }
-        if (selectRes.length >= 1) {
-          selectRes = selectRes[0];
-          hasFind = true
-        }
+        const selectRes = document.querySelector(selector);
+        const hasFind = !!selectRes;
 
         if (clearAfterFind && hasFind) {
           clearId();
@@ -768,7 +762,7 @@
         if (res && res.length > 0) {
           hasFind = true
           if (clearAfterFind && hasFind) clearId();
-          await callbackFunc(selector()[0]);
+          await callbackFunc(res[0]);
         } else if (res) {
           hasFind = true
           if (clearAfterFind && hasFind) clearId();
@@ -778,16 +772,18 @@
       }
 
       async function mainRunFunc() {
+        if (busy || expired) return false;
         if (count-- < 0) {
-          clearId()
-          errCallback && errCallback()
+          expired = true;
+          clearId();
+          errCallback?.();
+          return false;
         }
-
-        if ((typeof (selector) == "string")) {
-          return await strRun()
-        } else if (typeof (selector) === "function") {
-          return await funcRun()
-        }
+        busy = true;
+        try {
+          if (typeof selector === 'string') return await strRun();
+          if (typeof selector === 'function') return await funcRun();
+        } finally { busy = false; }
       }
 
       function clearId() {
@@ -1772,6 +1768,7 @@
 
       let count = runTimes
       const intId = MyApi.setIntervalRun(async () => {
+        if (runTimes > 1 && document.hidden) return;
         if (
           !((waitAt === 'now') ||
             (waitAt === 'body' && !this.lock.bodyLocked) ||
@@ -2226,9 +2223,9 @@ button.ac-modern-reveal[hidden]{display:none!important;}
           let resultNodes = document.querySelectorAll(".g .rc a, #rs, #rso .g a");
           for (let i = 0; i < resultNodes.length; i++) {
             let one = resultNodes[i];
-            one.setAttribute("onmousedown", ""); // 谷歌去重定向干扰
-            one.setAttribute("target", "_blank"); // 谷歌链接新标签打开
-            one.setAttribute("data-jsarwt", "0"); // Firefox谷歌去重定向干扰
+            if (one.getAttribute("onmousedown") !== "") one.setAttribute("onmousedown", "");
+            if (one.getAttribute("target") !== "_blank") one.setAttribute("target", "_blank");
+            if (one.getAttribute("data-jsarwt") !== "0") one.setAttribute("data-jsarwt", "0");
           }
         })
       }
@@ -2431,6 +2428,9 @@ button.ac-modern-reveal[hidden]{display:none!important;}
     }
 
     addFavicon(citeList) {
+      if (CONST.lock.isFaviconChecking) return;
+      citeList = citeList.filter(node => node.isConnected && !node.hasAttribute('ac_faviconStatus'));
+      if (!citeList.length) return;
       if (CONST.options.useItem.SiteTypeID !== null) {
         if (CONST.lock.isFaviconChecking) return;
         CONST.lock.isFaviconChecking = true;
@@ -2511,6 +2511,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
     }
 
     addCounter(citeList) {
+      if (!citeList.length) return;
       if (CONST.lock.isCounterChecking) return;
       CONST.lock.isCounterChecking = true;
 
@@ -3278,10 +3279,10 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       });
     }
 
-    start() {
+    start(richAlreadyMarked = false) {
       if (!document.body || !this.curSite.MainType || !this.curSite.BlockType) return;
       document.body.classList.toggle('ac-modern-theme', !!CONST.curConfig.modernStyleEnable && (!!CONST.curConfig.enableCSS || document.body.classList.contains('ac-mobile')));
-      markDesktopBaiduRich();
+      if (!richAlreadyMarked) markDesktopBaiduRich();
       const enabled = !!CONST.curConfig.isBlockEnable;
       let total=0, blockedCount=0;
       for (const node of document.querySelectorAll(this.curSite.MainType)) {
@@ -3323,7 +3324,8 @@ button.ac-modern-reveal[hidden]{display:none!important;}
           });
         }
         if (button) {
-          button.hidden = !(enabled && host && CONST.curConfig.isBlockBtnDisplay);
+          const hidden = !(enabled && host && CONST.curConfig.isBlockBtnDisplay);
+          if (button.hidden !== hidden) button.hidden = hidden;
           if (host && button.dataset.host !== host) { button.dataset.host = host; button.title = '屏蔽 ' + host; button.setAttribute('aria-label','屏蔽 ' + host); }
         }
         const matched = enabled && host && this.regListRule.some(fn => fn(host));
@@ -3342,8 +3344,8 @@ button.ac-modern-reveal[hidden]{display:none!important;}
           }
           const label = '已屏蔽 · ' + host + ' · 点击临时查看';
           if (reveal.textContent !== label) reveal.textContent = label;
-          reveal.hidden = false;
-        } else if (reveal) reveal.hidden = true;
+          if (reveal.hidden) reveal.hidden = false;
+        } else if (reveal && !reveal.hidden) reveal.hidden = true;
       }
       PageFunc.modernStats?.(total, blockedCount);
     }
@@ -3386,12 +3388,12 @@ html body[data-ac-baidu-desktop-clean] #content_bottom :is([tpl="app/rs"],#rs,#r
     return enabled;
   }
 
-  function updateDesktopCenter() {
+  function updateDesktopCenter(feedState) {
     const body = document.body;
     if (!body) return;
     const engine = CONST.options.siteName;
     const cfg = CONST.curConfig;
-    const hideBaiduFeed = updateDesktopBaiduFeed();
+    const hideBaiduFeed = feedState === undefined ? updateDesktopBaiduFeed() : feedState;
     const params = new URLSearchParams(location.search);
     const isSearch = engine === 'google' ? location.pathname === '/search' && params.has('q') && !params.has('tbm') && (!params.has('udm') || ['14','web'].includes(params.get('udm'))) :
       engine === 'bing' ? location.pathname === '/search' && params.has('q') :
@@ -3704,10 +3706,20 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
         found.set(node,{heading,link});
       }
       // Prefer the outermost wrapper of the same single result; never a wrapper containing different titles.
-      for(const [node,d] of [...found]) {
-        const descendants=[...found].filter(([other])=>other!==node && node.contains(other));
-        if(descendants.some(([,x])=>x.heading!==d.heading)) {found.delete(node); continue;}
-        if([...found].some(([other,x])=>other!==node && other.contains(node) && x.heading===d.heading)) found.delete(node);
+      const candidates = [...found];
+      const nested = new Map();
+      for (const [node] of candidates) {
+        for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+          if (!found.has(parent)) continue;
+          if (!nested.has(parent)) nested.set(parent, []);
+          nested.get(parent).push(node);
+        }
+      }
+      for (const [node,d] of candidates) {
+        if ((nested.get(node) || []).some(other => found.has(other) && found.get(other).heading !== d.heading)) {found.delete(node); continue;}
+        for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+          if (found.has(parent) && found.get(parent).heading === d.heading) {found.delete(node); break;}
+        }
       }
       for(const n of document.querySelectorAll('[data-ac-mobile-card]')) if(!found.has(n)) cleanup(n);
       let index=0;
@@ -3771,7 +3783,7 @@ body.ac-mobile.ac-mobile-dark.ac-modern-theme [data-ac-mobile-card] :is(p,cite,.
 
       PageBlockFunc.curSite={...PageBlockFunc.curSite,MainType:'[data-ac-mobile-card]',BlockType:'[data-ac-mobile-heading]',Stype_Normal:'a[href]'};
       let timer=null;
-      const schedule=()=>{if(timer===null)timer=setTimeout(()=>{timer=null;try{run();refreshPager()}catch(e){console.warn('[AC Mobile]',e)}},100);};
+      const schedule=()=>{if(document.hidden)return;if(timer===null)timer=setTimeout(()=>{timer=null;if(document.hidden)return;try{run();refreshPager()}catch(e){console.warn('[AC Mobile]',e)}},100);};
       // Observe native DOM updates without continuously polling or reacting to our own attributes.
       const refreshPager=engine==='baidu'?bindMobileBaiduPager(schedule):()=>false;
       const observer=new MutationObserver(records=>{if(records.some(r=>!r.target.closest?.('#ac-modern-ui') &&
@@ -5647,7 +5659,8 @@ module.exports = QRCode;
       }
 
       // 双列模式下，自动禁用右侧栏
-      if (!CONST.curConfig.isRightDisplayEnable || CONST.curConfig.adsStyleMode >= 3 || updateDesktopBaiduFeed()) {
+      const hideBaiduFeed = updateDesktopBaiduFeed();
+      if (!CONST.curConfig.isRightDisplayEnable || CONST.curConfig.adsStyleMode >= 3 || hideBaiduFeed) {
         document.body.classList.remove("showRight")
       } else {
         if (!document.body.classList.contains('showRight')) {
@@ -5655,8 +5668,8 @@ module.exports = QRCode;
         }
       }
 
-      updateDesktopCenter();
-      PageBlockFunc.start()
+      updateDesktopCenter(hideBaiduFeed);
+      PageBlockFunc.start(true);
     }, 500, 10000000)
 
     // CONST.enableCSS = 如果生效，那么插入样式表，否则跳过样式表插入
