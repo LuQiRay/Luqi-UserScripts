@@ -11,7 +11,7 @@
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-end
-// @version  1.6
+// @version  1.7
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
 // @updateURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
 // @connect    baidu.com
@@ -403,6 +403,7 @@
 // 2026-12-08 · V1.3：增加移动端独立适配、触屏交互和动态结果识别；移动端保留原生翻页。
 // 2026-12-08 · V1.4：修复桌面单列居中；本地 CSS 覆盖旧版左偏移，宽屏侧栏按空间显示。
 // 2026-12-08 · V1.5：标准 match、PNG 图标、精简介绍、Stay GM API 兼容；百度百科等富结果布局保护。
+// 2026-12-08 · V1.7：根据 Safari 实际归档修复百度 /from=…/s 路由；新增竞价广告、推荐、视频及 App 推广规则。
 // 2026-12-08 · V1.6：百度移动端扩展结果识别、广告及 App 推广过滤、本地样式兜底与统计。
 // V1.1：Modern 改版的 GitHub 发布版本，使用独立版本号和更新地址。
 // 改版仓库：https://github.com/LuQiRay/Luqi-UserScripts
@@ -564,7 +565,7 @@
   if (/(^|\.)baike\.baidu\.com$/i.test(location.hostname)) return; // Do not modify encyclopedia article pages.
   const acMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
     (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform || '')) ||
-    location.hostname === 'm.baidu.com' || matchMedia('(max-width: 700px)').matches;
+    location.hostname === 'm.baidu.com' || (/(^|\.)baidu\.com$/i.test(location.hostname) && document.body?.classList.contains('cos-wise')) || matchMedia('(max-width: 700px)').matches;
   const acMobileEngines = ['google','bing','baidu','duck'];
   const MyApi = (() => {
     /**
@@ -1352,6 +1353,8 @@
           isDarkModeEnable: false,
           modernStyleEnable: true, // 极简卡片
           mobileBaiduHideAI: false, // 可选：隐藏百度移动端 AI 摘要
+          mobileBaiduHideRecommendations: true, // 隐藏大家还在搜、相关搜索推荐
+          mobileBaiduHideMedia: true, // 隐藏推荐视频、笔记及百科内嵌视频轮播
 
           ...new BaseConfig(false)
         },
@@ -1918,7 +1921,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
         ['appearance', 'isCounterEnable', '结果编号', '显示搜索结果序号'],
         ['appearance', 'isRightDisplayEnable', '右侧信息栏', '居中时仅在有足够空间的宽屏显示'],
         ['features', 'isAdsEnable', '广告过滤', '移除已识别的搜索广告及百度移动端 App 推广'],
-        ...(acMobile && CONST.options.siteName === 'baidu' ? [['features','mobileBaiduHideAI','隐藏百度 AI 摘要','可选，不属于广告过滤']] : []),
+        ...(acMobile && CONST.options.siteName === 'baidu' ? [['features','mobileBaiduHideAI','隐藏百度 AI 摘要','可选，不属于广告过滤'],['features','mobileBaiduHideRecommendations','隐藏搜索推荐','隐藏大家还在搜及内嵌推荐'],['features','mobileBaiduHideMedia','隐藏视频与笔记推荐','隐藏独立视频、笔记及百科视频轮播，保留词条正文']] : []),
         ['features', 'isRedirectEnable', '链接直达', '尽量还原目标网址'],
         ['features', 'isBlockEnable', '域名拦截', '使用下方的屏蔽规则'],
         ['features', 'isBlockBtnDisplay', '结果屏蔽按钮', '触屏直接显示；桌面悬停或聚焦时显示'],
@@ -1938,7 +1941,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       if (acMobile) $('.intro').textContent='点击结果下方的屏蔽按钮即可屏蔽网站；屏蔽后可撤销，或在规则页管理。';
       const names = { baidu:'百度', google:'Google', bing:'Bing', duck:'DuckDuckGo', haosou:'360 搜索', baidu_xueshu:'百度学术', google_scholar:'Google 学术' };
       const siteKey = engine === 'google_scholar' ? 'google' : engine === 'baidu_xueshu' ? 'baidu' : engine;
-      $('#engine').textContent = (names[engine] || engine) + ' · V1.6 · LuQi UserScripts' + (acMobile && acMobileEngines.includes(engine) ? ' · 移动端' : '');
+      $('#engine').textContent = (names[engine] || engine) + ' · V1.7 · LuQi UserScripts' + (acMobile && acMobileEngines.includes(engine) ? ' · 移动端' : '');
       $('#advanced').href = CONST.openSeetingsUrl || 'https://ac-baidu.tujidu.com/pages/custom/#' + engine;
       function countRules() { $('#count').textContent = $('#rules').value.split(/\r?\n/).filter(x => x.trim()).length + ' 条'; }
       let toastTimer, toastAction;
@@ -3277,7 +3280,7 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
   const mobileProfiles = {
     google: {cards:'#rso :is(.vt6azd,.g,.MjjYud,.Gx5Zad,.tF2Cxc,.ZINbbc,.Ww4FFb), #main :is(.Gx5Zad,.ZINbbc,.MjjYud,.g,.vt6azd,.tF2Cxc), #search :is(.g,.vt6azd,.MjjYud)', title:'h3, [role="heading"][aria-level="3"], .vvjwJb, .BNeawe.vvjwJb', ads:'#tads,#bottomads,#tadsb,[aria-label="Ads"],[aria-label="广告"],[data-text-ad]'},
     bing: {cards:'#b_results :is(li.b_algo,.b_algo), #b_results > li.b_ans:has(h2 a)', title:'h2, h3', ads:'#b_results .b_ad,#b_results .b_adTop,#b_results .b_adBottom,#b_results > li:has(> .ad_fls)'},
-    baidu: {cards:'#results :is(.result,.c-result,.c-container,.result-op,.c-result-op,[data-tpl],[tpl],[data-log]), #content_left > .c-container, #page-bd :is(.result,.c-result,.result-op,.c-result-op), #results > [data-lid], #results > [data-sid]', title:'h3,h2,.c-title,.c-title-text,[role="heading"], [class*="title-text"], [class*="titleText"]', ads:'#results [data-ad="1"],#results [data-is-ad="1"],#results [data-module="ad"]'},
+    baidu: {cards:'#results > .c-result.result, #results :is(.result,.c-result,.c-container,.result-op,.c-result-op,[data-tpl],[tpl],[data-log]), #content_left > .c-container, #page-bd :is(.result,.c-result,.result-op,.c-result-op), #results > [data-lid], #results > [data-sid]', title:'h3,h2,.c-title,.c-title-text,[role="heading"], [class*="title-text"], [class*="titleText"]', ads:'#results [data-ad="1"],#results [data-is-ad="1"],#results [data-module="ad"]'},
     duck: {cards:'#react-layout :is([data-testid="result"],article[data-nrn="result"]), #links .result', title:'h2,h3,.result__a', ads:'[data-testid="ad"],#links .result--ad'}
   };
   const mobileCardData = new WeakMap();
@@ -3290,17 +3293,18 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
     const h=u.hostname, p=u.pathname;
     return (/(^|\.)google\.[a-z.]+$/i.test(h) && p==='/url') ||
       (/(^|\.)bing\.com$/i.test(h) && /^\/(ck|aclick)(\/|$)/.test(p)) ||
-      (/(^|\.)baidu\.com$/i.test(h) && /^\/(link|from)(\/|$)/.test(p)) ||
+      (/(^|\.)baidu\.com$/i.test(h) && /^\/(?:link(?:\/|$)|from(?:[=/]|$))/.test(p)) ||
       (/(^|\.)duckduckgo\.com$/i.test(h) && p.startsWith('/l/'));
   }
   function acMobileDirect(node, link) {
     const href=link?.getAttribute('href') || (node.getAttribute('rl-link-href') || node.querySelector('article[rl-link-href]')?.getAttribute('rl-link-href'));
     const u=href ? acMobileURL(href) : null;
     const safeExternal = v => { const a = typeof v==='string' && /^https?:\/\//i.test(v) ? acMobileURL(v) : null; return a && !acMobileIsWrapper(a) ? a : null; };
-    if (u && !acMobileIsWrapper(u)) return u;
+    if (u && !acMobileIsWrapper(u) && !/(^|\.)baidu\.com$/i.test(u.hostname)) return u;
     let meta = node.getAttribute('mu') || node.getAttribute('data-mu') || link?.getAttribute('data-mdurl');
     if (!meta && node.dataset.log) { try { meta=JSON.parse(node.dataset.log).mu; } catch { try{meta=JSON.parse(node.dataset.log.replace(/'/g,'"')).mu;}catch{} } }
     if (safeExternal(meta)) return safeExternal(meta);
+    if (u && !acMobileIsWrapper(u)) return u;
     if (!u) return null;
     let candidate=null;
     if (/(^|\.)google\.[a-z.]+$/i.test(u.hostname)) candidate=u.searchParams.get('q') || u.searchParams.get('url');
@@ -3322,7 +3326,13 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
     const p=new URLSearchParams(location.search), path=location.pathname;
     if(engine==='google') return path==='/search' && p.has('q') && (!p.has('tbm') || p.get('tbm')==='') && (!p.has('udm') || p.get('udm')==='14');
     if(engine==='bing') return path==='/search' && p.has('q');
-    if(engine==='baidu') return /^\/(?:s|baidu|from)?\/?$/.test(path) && (p.has('wd')||p.has('word')||p.has('q')|| (!!document.querySelector('#results,#content_left,#page-bd .c-result') && path!=='/')) && !/news|image|video/i.test(p.get('tn')||'');
+    if(engine==='baidu') {
+      // Safari WebArchive actual URL: /from=844b/s?word=...
+      const searchPath=/^\/(?:s|baidu|from)\/?$/.test(path) ||
+        /^\/(?:[a-zA-Z][a-zA-Z0-9_]*=[^/]+\/)+s\/?$/.test(path);
+      const results=document.querySelector('#results,#content_left,#page-bd .c-result');
+      return searchPath && (p.has('wd')||p.has('word')||p.has('q')||!!results) && !/news|image|video/i.test(p.get('tn')||'');
+    }
     return engine==='duck' && p.has('q') && (!p.has('ia') || p.get('ia')==='web') && !p.has('iax');
   }
   // V1.6: conservative mobile Baidu rules. Hide complete identified ad units,
@@ -3330,7 +3340,7 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
   const baiduMobileRoots = '#results,#content_left,#page-bd';
   const baiduMobileUnit = '.result,.c-result,.result-op,.c-result-op,.c-container,[data-tpl],[tpl],[data-lid]';
   const baiduMobileAdMarker = '[data-ad="1"],[data-is-ad="1"],[data-module="ad"],[data-tuiguang="1"],.ec-tuiguang,.ec_tuiguang,.ecom-result,.EC_result,.cos-pc-ad-container,[tpl="feed-ad"],[data-tpl="feed-ad"],[tpl="sp_hot_sale"],[tpl="b2b_prod"],[data-lp][data-placeid]';
-  const baiduMobilePromo = '.na-like-container,.res_top_banner,[class*="open-app-banner"],[class*="app-download-banner"],[class*="app-open-banner"],[class*="callapp-banner"],[class*="app-promo"],[class*="download-bar"],[class*="download-banner"]';
+  const baiduMobilePromo = '.box-navigator-new-root,.na-like-container,.res_top_banner,[class*="open-app-banner"],[class*="app-download-banner"],[class*="app-open-banner"],[class*="callapp-banner"],[class*="app-promo"],[class*="download-bar"],[class*="download-banner"]';
   function baiduMobileAdUnits(cfg) {
     const found=new Set();
     const rootOf=e=>e.closest(baiduMobileRoots);
@@ -3339,6 +3349,8 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
       for(let parent=x.parentElement;parent&&parent!==r;parent=parent.parentElement){if(parent.matches('.result,.c-result,.result-op,.c-result-op') && ![...parent.querySelectorAll('.result,.c-result,.result-op,.c-result-op')].some(n=>!n.contains(x)&&!x.contains(n)))x=parent;}
       return x;};
     if(cfg.isAdsEnable){
+      // Real Baidu auction ad wrapper: direct #results children beginning ec_r_.
+      for(const e of document.querySelectorAll('#results > div[class^="ec_r_"],#results > div[class*=" ec_r_"]'))found.add(e);
       for(const e of document.querySelectorAll(baiduMobileAdMarker)){const n=unit(e);if(n)found.add(n);}
       for(const r of document.querySelectorAll(baiduMobileRoots))for(const e of r.querySelectorAll('span,a,small,div[role="note"],div[class*="label"],div[class*="tag"]')){
         if(e.childElementCount>2 || e.textContent.length>12 || !/^(广告|推广|赞助|商业推广|广告推广|Sponsored|Ad)$/i.test(e.textContent.trim()))continue;
@@ -3354,6 +3366,14 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
           if((pos==='fixed'||pos==='sticky')&&!n.matches('header,nav,form,#results,#page-bd,#content_left')&&!n.querySelector('input[type="search"],input[name="wd"],input[name="word"]')&&n.textContent.length<450&&(!/^(马上观看)$/.test(e.textContent.trim())||/追.{0,2}剧|短剧|免费看|百度|APP|App/.test(n.textContent))){found.add(n);break;}
         }
       }
+    }
+    // These modules are not ads: keep independent settings and never hide whole
+    // organic results merely because they contain an embedded recommendation.
+    if(cfg.mobileBaiduHideRecommendations){
+      for(const e of document.querySelectorAll('#results > [tpl="recommend_list_san"],#results > [data-tpl="recommend_list_san"],#results > #results-after,#results .c-atom-afterclick-recomm-wrap'))found.add(e);
+    }
+    if(cfg.mobileBaiduHideMedia){
+      for(const e of document.querySelectorAll('#results > [tpl="vid_recommend"],#results > [tpl="note_lead"],#results > [data-tpl="vid_recommend"],#results > [data-tpl="note_lead"],#results > [tpl="sg_kg_entity_san"] .cosd-video-scroll'))found.add(e);
     }
     if(cfg.mobileBaiduHideAI){
       for(const r of document.querySelectorAll(baiduMobileRoots))for(const e of r.querySelectorAll('[tpl],[data-tpl],[class*="ai-summary"],[class*="ai-answer"],h2,h3,span')){
@@ -3388,7 +3408,7 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
       for(const node of document.querySelectorAll(profile.cards)) {
         if(node.closest('[data-ac-mobile-ad]')) continue;
         // Baidu templates sometimes have a tappable article or plain title, not an anchor.
-        const heading=node.querySelector(profile.title);
+        const heading=[...node.querySelectorAll(profile.title)].find(h=>!h.closest('[data-ac-mobile-ad]')) || null;
         if(!heading){if(engine==='baidu' && node.matches('.result,.c-result,.result-op,.c-result-op') && node.textContent.trim().length>15 && !node.querySelector('.result,.c-result,.result-op,.c-result-op'))found.set(node,{heading:null,link:null});continue;}
         let link=heading.closest('a[href]') || heading.querySelector('a[href]') || [...node.querySelectorAll('a[href]')].find(a=>a.querySelector('h3,h2,.c-title,.vvjwJb'));
         if(link && (!node.contains(link)||!acMobileURL(link.getAttribute('href'))))link=null;
@@ -3410,7 +3430,7 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
         mobileCardData.set(node,d);
         if(!node.hasAttribute('data-ac-mobile-card')) node.setAttribute('data-ac-mobile-card','');
         if(d.heading && !d.heading.hasAttribute('data-ac-mobile-heading')) d.heading.setAttribute('data-ac-mobile-heading','');
-        if(engine==='baidu' && CONST.curConfig.modernStyleEnable && !node.hasAttribute('data-ac-modern-blocked')){enforce(node,{'box-sizing':'border-box','border-radius':'14px','border':CONST.curConfig.isDarkModeEnable?'1px solid #414651':'1px solid #dfe4ec','background-color':CONST.curConfig.isDarkModeEnable?'#202329':'#ffffff','margin':'8px 0 12px','padding':'13px 14px','max-width':'100%','min-width':'0'});managedCards.add(node);}else if(managedCards.has(node)){restore(node);managedCards.delete(node);}
+        if(engine==='baidu' && CONST.curConfig.modernStyleEnable && !node.hasAttribute('data-ac-modern-blocked')){enforce(node,{'box-sizing':'border-box','border-radius':'14px','border':CONST.curConfig.isDarkModeEnable?'1px solid #414651':'1px solid #dfe4ec','background-color':CONST.curConfig.isDarkModeEnable?'#202329':'#ffffff','margin':node.parentElement?.id==='results'?'8px auto 12px':'8px 0 12px','width':node.parentElement?.id==='results'?'calc(100% - 16px)':'auto','padding':'13px 14px','max-width':'100%','min-width':'0'});managedCards.add(node);}else if(managedCards.has(node)){restore(node);managedCards.delete(node);}
         const direct=acMobileDirect(node,d.link);
         if(CONST.curConfig.isRedirectEnable && direct) {
           if(d.link && acMobileIsWrapper(acMobileURL(d.link.getAttribute('href')))) d.link.href=direct.href;
@@ -3438,6 +3458,8 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
     function cleanup(n){if(managedCards.has(n)){if(!managedAds.has(n))restore(n);managedCards.delete(n);}const d=mobileCardData.get(n);d?.heading?.removeAttribute('data-ac-mobile-heading');n.removeAttribute('data-ac-mobile-card');n.removeAttribute('data-ac-modern-result');n.removeAttribute('data-ac-modern-blocked');n.querySelectorAll('.ac-modern-block,.ac-modern-reveal,.ac-mobile-index,.ac-mobile-favicon').forEach(x=>x.remove());mobileCardData.delete(n);}
     const style= `
 body.ac-mobile [data-ac-mobile-ad]{display:none!important}
+body.ac-mobile.ac-modern-theme.cos-wise #results{background-color:#f5f7fa!important}
+body.ac-mobile.ac-mobile-dark.ac-modern-theme.cos-wise #results{background-color:#14161a!important}
 body.ac-mobile.ac-modern-theme [data-ac-mobile-card]:not([data-ac-modern-blocked]){border:1px solid #dfe4ec!important;background-color:#fff!important;box-sizing:border-box!important;max-width:100%!important;min-width:0!important;padding:13px 14px!important;margin:8px 0 12px!important;border-radius:14px!important;overflow-wrap:anywhere;box-shadow:none!important}
 body.ac-mobile [data-ac-mobile-card] :is(h2,h3,[data-ac-mobile-heading]){overflow-wrap:anywhere;max-width:100%}
 body.ac-mobile.ac-modern-theme [data-ac-mobile-heading]{font-weight:600!important;line-height:1.4!important;text-underline-offset:3px}
@@ -3464,8 +3486,11 @@ body.ac-mobile.ac-mobile-dark.ac-modern-theme [data-ac-mobile-card] :is(p,cite,.
       let timer=null;
       const schedule=()=>{if(timer===null)timer=setTimeout(()=>{timer=null;try{run()}catch(e){console.warn('[AC Mobile]',e)}},100);};
       // Observe native DOM updates without continuously polling or reacting to our own attributes.
-      const observer=new MutationObserver(records=>{if(records.some(r=>!r.target.closest?.('#ac-modern-ui')))schedule();});
-      observer.observe(document.body,{subtree:true,childList:true,attributes:true,characterData:true,attributeFilter:['href','mu','data-mu','data-mdurl','data-log','data-ad','data-is-ad','data-tpl','tpl','data-module','data-tuiguang','data-placeid','data-lp','data-ac-modern-blocked']});
+      const observer=new MutationObserver(records=>{if(records.some(r=>!r.target.closest?.('#ac-modern-ui') &&
+        (r.type!=='attributes'||!['style','class'].includes(r.attributeName)||
+        (r.attributeName==='style'&&(managedAds.has(r.target)||managedCards.has(r.target)))||
+        (r.attributeName==='class'&&r.target.parentElement?.id==='results'))))schedule();});
+      observer.observe(document.body,{subtree:true,childList:true,attributes:true,characterData:true,attributeFilter:['href','mu','data-mu','data-mdurl','data-log','data-ad','data-is-ad','data-tpl','tpl','data-module','data-tuiguang','data-placeid','data-lp','data-ac-modern-blocked','style','class']});
       window.addEventListener('popstate',schedule);
       window.addEventListener('pageshow',schedule);
       document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();});
