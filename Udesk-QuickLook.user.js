@@ -1,35 +1,56 @@
 // ==UserScript==
-// @name         Udesk 会员画像 · Member QuickLook
+// @name         Udesk 会员画像 · 浏览器会话版
 // @namespace    local.member.quicklook
-// @version      0.1.0
-// @description  来电号码变化时，通过本机会员速查服务展示只读会员信息
+// @version      0.2.1
+// @description  通过已登录的 CRM 标签页查询来电会员摘要，无本机端口
 // @match        https://joeone.s4.udesk.cn/entry/*
-// @grant        GM_xmlhttpRequest
-// @grant        GM_getValue
+// @match        https://crm.joeone.net/portal/*
 // @grant        GM_setValue
-// @connect      127.0.0.1
-// @run-at       document-idle
+// @grant        GM_getValue
+// @grant        GM_deleteValue
+// @grant        GM_addValueChangeListener
+// @grant        unsafeWindow
+// @run-at       document-start
 // @noframes
 // ==/UserScript==
 (() => {
 'use strict';
-const sel='.udesk-cti-phone-bar input.number-input';
-const host=document.createElement('div'); host.id='mq-udesk-profile';
-const shadow=host.attachShadow({mode:'open'});
-shadow.innerHTML=`<style>:host{position:fixed;right:18px;bottom:22px;z-index:9999;font:13px/1.5 system-ui,sans-serif;color:#24364b}*{box-sizing:border-box}section{width:min(330px,90vw);background:white;border:1px solid #dce5ef;border-radius:14px;box-shadow:0 8px 30px #18354b25;overflow:hidden}header,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px}header{background:#f0f6fd;color:#175e9c;font-weight:700}button,a{font:inherit;color:#1765a6;background:white;border:1px solid #dce5ef;border-radius:7px;padding:4px 9px;cursor:pointer;text-decoration:none}main{padding:8px 14px}.line{padding:6px 0;border-bottom:1px solid #edf1f5}.line span:first-child{color:#65758a}.line b{text-align:right;overflow-wrap:anywhere}.status{font-size:12px;color:#65758a;margin:8px 0}input{width:100%;padding:7px;border:1px solid #dce5ef;border-radius:7px;font:inherit}footer{border-top:1px solid #edf1f5;flex-wrap:wrap}[hidden]{display:none!important}</style><section><header>CRM 会员画像 <button id="toggle" type="button">−</button></header><div id="body"><main><input id="phone" placeholder="来电号码 / 手动输入" maxlength="11" inputmode="numeric"><div class="status" id="status" role="status">等待号码</div><div id="result"></div></main><footer><button id="query">查询</button><button id="settings">端口设置</button><a href="https://crm.joeone.net/portal/" target="_blank" rel="noopener noreferrer">CRM ↗</a></footer></div></section>`;
-document.body.append(host);
-const $=id=>shadow.getElementById(id), valid=s=>/^1[3-9]\d{9}$/.test(s), clean=s=>String(s||'').trim();
-let port=Number(GM_getValue('port',8765)), last='', generation=0, timer, seenRoute=location.href, pending='', busy=false;
-function request(path,body){return new Promise((resolve,reject)=>{GM_xmlhttpRequest({method:body?'POST':'GET',url:`http://127.0.0.1:${port}${path}`,headers:body?{'Content-Type':'application/json'}:{},data:body?JSON.stringify(body):undefined,timeout:25000,onload:r=>{try{if(r.status!==200)throw Error('HTTP '+r.status);resolve(JSON.parse(r.responseText));}catch(e){reject(e);}},onerror:()=>reject(Error('无法连接本机速查服务，请启动原软件并检查端口')),ontimeout:()=>reject(Error('查询超时'))});});}
-function field(d,...names){for(const name of names){const f=(d.fields||[]).find(x=>x.label===name);if(f&&f.value!=null&&String(f.value).trim())return String(f.value);}return '—';}
-function line(label,value){const row=document.createElement('div');row.className='line';const a=document.createElement('span'),b=document.createElement('b');a.textContent=label;b.textContent=value;row.append(a,b);$('result').append(row);}
-function status(s){$('status').textContent=s;}
-async function query(phone){const seq=++generation;busy=true;$('result').replaceChildren();if(!valid(phone)){busy=false;status('请输入完整手机号');return;}status('查询中…');try{const d=await request('/api/query',{keyword:phone,query_type:'auto'});if(seq!==generation)return;if(!d.ok){status(d.not_found?'未找到会员':String(d.error||'查询失败'));return;}if(d.mode!=='live'){status('当前不是实时 CRM 模式，未展示演示数据');return;}line('入会时间',field(d,'入会时间'));line('入会渠道',field(d,'入会渠道'));line('入会门店',field(d,'入会门店'));line('归属渠道',field(d,'归属渠道'));line('线下等级（基本资料）',field(d,'会员等级(线下)'));line('线上等级（基本资料）',field(d,'会员等级(线上)'));status('基本资料已读取，正在查询双等级体系…');if(d.member_id){try{const g=await request('/api/grades',{member_id:d.member_id});if(seq!==generation)return;for(const h of g.hierarchies||[])line(h.name,h.current?.grade||(h.error?'读取失败':'暂无等级记录'));status(g.ok?'查询完成（只读）':'基本资料已读取，等级接口失败');}catch(e){if(seq===generation)status('基本资料已读取，等级接口失败');}}else status('基本资料已读取，缺少会员标识');}catch(e){if(seq===generation)status(e.message);}finally{if(seq===generation)busy=false;}}
-function scan(){if(location.href!==seenRoute){seenRoute=location.href;last='';generation++;$('result').replaceChildren();status('等待当前号码');}const node=document.querySelector(sel);const p=clean(node?.value);if(p===last)return;last=p;clearTimeout(timer);generation++;busy=false;$('result').replaceChildren();$('phone').value=p;status(valid(p)?'等待号码稳定…':'等待完整号码');if(valid(p))timer=setTimeout(()=>{if(clean(document.querySelector(sel)?.value)===p)query(p);},650);}
-$('phone').addEventListener('input',()=>{clearTimeout(timer);generation++;busy=false;$('result').replaceChildren();status('手动输入，点击查询');});
-$('query').onclick=()=>{clearTimeout(timer);query(clean($('phone').value));};
-$('phone').addEventListener('keydown',e=>{if(e.key==='Enter')$('query').click();});
-$('toggle').onclick=()=>{$('body').hidden=!$('body').hidden;$('toggle').textContent=$('body').hidden?'+':'−';};
-$('settings').onclick=()=>{const p=prompt('本机速查服务端口（原软件地址栏中的数字）',String(port));if(p===null)return;const n=Number(p);if(!Number.isInteger(n)||n<1||n>65535){status('端口无效');return;}port=n;GM_setValue('port',n);$('query').click();};
-setInterval(scan,400);scan();
+const CRM='https://crm.joeone.net/portal/', API='https://ual-crm.joeone.net/mbsp-mgmt/v1/memberView/data/', REQ='mq.v2.request', RES='mq.v2.response', HEART='mq.v2.heartbeat';
+const valid=p=>/^1[3-9]\d{9}$/.test(p), fresh=(x,ms=30000)=>x&&Date.now()-x.at<ms&&Date.now()>=x.at;
+const id=()=>crypto.randomUUID();
+if(location.origin==='https://crm.joeone.net'){
+  const w=unsafeWindow, nativeFetch=w.fetch.bind(w);
+  // Use browser-managed cookies. Only use the application's documented request client
+  // if the administrator exposes one; never extract or persist JWTs from browser storage.
+  async function api(path,body){
+    const opts={method:body?'POST':'GET',credentials:'include',headers:{Accept:'application/json, text/plain, */*',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})};
+    const ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),10000);opts.signal=ctrl.signal;
+    try{const r=await nativeFetch(API+path,opts);if(r.status===401||r.status===403)throw Error('CRM 认证未通过：需要管理员提供原生授权请求适配器');if(!r.ok)throw Error('CRM HTTP '+r.status);const d=await r.json();if(d.success===false||d.ok===false)throw Error('CRM 返回业务错误');return d;}finally{clearTimeout(t);}
+  }
+  function rows(d){if(Array.isArray(d))return d;for(const k of ['dataList','list','records','rows','content','data']){if(Array.isArray(d?.[k]))return d[k];}if(d?.data&&typeof d.data==='object')return rows(d.data);throw Error('CRM 返回结构未识别');}
+  function pick(objects,keys){for(const key of keys){for(const obj of objects){const v=obj?.[key];if((typeof v==='string'||typeof v==='number')&&String(v).trim())return String(v);}}return '—';}
+  async function lookup(phone){
+    const hits=rows(await api('list',{pageNo:0,pageSize:20,memberProgramCode:'JOEONE',queryParam:{mobile:{EQ:phone},status:{ENUM_EQ:'ACTIVE'}}}));
+    if(!hits.length)return {empty:true};if(hits.length!==1)throw Error('匹配到多条会员记录，请在 CRM 核对');
+    const row=hits[0],mid=row.memberId;if(!mid)throw Error('缺少会员标识');
+    let detail={},warning='';try{const d=await api('memberInfo/full?memberProgramCode=JOEONE&memberId='+encodeURIComponent(mid));detail=d.data??d;}catch(e){warning=e.message;}
+    const objs=[detail,detail.memberInfo,detail.member,row];
+    const out={offline:pick(objs,['currentGradeNameOffline','gradeNameOffline']),online:pick(objs,['currentGradeNameOnline','onlineGradeName']),join:pick(objs,['enrollTime','registerTime','joinTime','regTime','enrollDate','joinDate']),channel:pick(objs,['enrollChannelName','enrollChannel']),shop:pick(objs,['enrollShopName']),affiliation:pick(objs,['ascriptionChannelName','ascriptionChannel'])};
+    await Promise.all([['600003','online'],['600010','offline']].map(async ([gradeHierarchyId,key])=>{if(out[key]!=='—')return;try{const r=rows(await api('gradeRecord/list',{memberProgramCode:'JOEONE',memberId:String(mid),gradeHierarchyId,pageNo:0,pageSize:20}));r.sort((a,b)=>String(b.created||'').localeCompare(String(a.created||'')));if(r[0]?.currentGradeName){out[key]=String(r[0].currentGradeName)+'（最近变更）';}}catch(e){warning=warning||e.message;}}));
+    return {out,warning};
+  }
+  const tab=id();let busy=false,last='';function beat(){GM_setValue(HEART,{at:Date.now(),tab});}beat();setInterval(beat,4000);
+  async function handle(q){if(!fresh(q)||q.tab!==tab||!valid(q.phone)||q.id===last||busy)return;last=q.id;busy=true;GM_deleteValue(REQ);let result;try{result=await lookup(q.phone);}catch(e){result={error:e.name==='AbortError'?'CRM 查询超时':String(e.message||e)};}finally{busy=false;}if(fresh(q,45000))GM_setValue(RES,{id:q.id,at:Date.now(),...result});setTimeout(()=>{if(GM_getValue(RES)?.id===q.id)GM_deleteValue(RES);},15000);}
+  GM_addValueChangeListener(REQ,(_k,_o,q)=>handle(q));handle(GM_getValue(REQ));return;
+}
+function mount(){if(document.getElementById('mq-udesk-profile'))return;const host=document.createElement('div');host.id='mq-udesk-profile';document.body.append(host);const s=host.attachShadow({mode:'open'});s.innerHTML=`<style>:host{position:fixed;right:18px;bottom:22px;z-index:9999;font:15px/1.55 system-ui,sans-serif;color:#24364b}*{box-sizing:border-box}section{width:min(420px,calc(100vw - 36px));max-height:calc(100vh - 44px);overflow:auto;background:white;border:1px solid #dce5ef;border-radius:14px;box-shadow:0 8px 30px #18354b25}header,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 18px}header{font-size:17px;background:#f0f6fd;color:#175e9c;font-weight:700}button,a{font:inherit;color:#1765a6;background:white;border:1px solid #dce5ef;border-radius:7px;padding:7px 12px;cursor:pointer;text-decoration:none}main{padding:12px 18px}.line{padding:9px 0;border-bottom:1px solid #edf1f5}.line span{color:#65758a}.line b{text-align:right;overflow-wrap:anywhere}.status{font-size:13px;color:#65758a;margin:8px 0}input{width:100%;padding:10px;border:1px solid #dce5ef;border-radius:7px;font:inherit}footer{border-top:1px solid #edf1f5;flex-wrap:wrap}[hidden]{display:none!important}</style><section><header>CRM 会员画像 <button id="toggle">−</button></header><div id="body"><main><input id="phone" placeholder="来电号码 / 手动输入" maxlength="11" inputmode="numeric"><div class="status" id="status" role="status">等待号码</div><div id="result"></div></main><footer><button id="query">查询 / 刷新</button><a id="crm" target="_blank" rel="noopener noreferrer">打开 CRM ↗</a></footer></div></section>`;
+const $=x=>s.getElementById(x),status=x=>$('status').textContent=x,sel='.udesk-cti-phone-bar input.number-input';$('crm').href=CRM;
+let active='',last='',route=location.href,timeout,timer;
+function clear(){active='';clearTimeout(timeout);clearTimeout(timer);$('result').replaceChildren();}
+function line(label,value){const r=document.createElement('div'),a=document.createElement('span'),b=document.createElement('b');r.className='line';a.textContent=label;b.textContent=value;r.append(a,b);$('result').append(r);}
+function query(p){clear();if(!valid(p)){status('请输入完整手机号');return;}const h=GM_getValue(HEART);if(!fresh(h,15000)){status('请打开并保持已登录的 CRM 标签页，再点击查询');return;}active=id();const q={id:active,at:Date.now(),tab:h.tab,phone:p};GM_setValue(REQ,q);status('通过 CRM 标签页查询中…');timeout=setTimeout(()=>{if(active===q.id){active='';status('查询超时，请检查 CRM 标签页及登录状态');}if(GM_getValue(REQ)?.id===q.id)GM_deleteValue(REQ);},30000);}
+GM_addValueChangeListener(RES,(_k,_o,r)=>{if(!r||r.id!==active||!fresh(r,15000))return;clearTimeout(timeout);active='';GM_deleteValue(RES);if(r.error){status(r.error);return;}if(r.empty){status('未找到有效会员');return;}if(!r.out){status('响应格式异常');return;}for(const [k,n] of [['offline','直营 / 加盟等级'],['online','电商等级'],['join','入会时间'],['channel','入会渠道'],['shop','入会门店'],['affiliation','归属渠道']])line(n,r.out[k]||'—');status(r.warning?'部分字段未读取：'+r.warning:'查询完成 · 只读');});
+function scan(){const p=String(document.querySelector(sel)?.value||'').trim();if(route===location.href&&p===last)return;route=location.href;last=p;clear();$('phone').value=p;status(valid(p)?'等待号码稳定…':'等待完整号码');if(valid(p))timer=setTimeout(()=>{if(String(document.querySelector(sel)?.value||'').trim()===p)query(p);},700);}
+$('phone').oninput=()=>{clear();status('手动输入，点击查询');};$('query').onclick=()=>query($('phone').value.trim());$('phone').onkeydown=e=>{if(e.key==='Enter')$('query').click();};$('toggle').onclick=()=>{$('body').hidden=!$('body').hidden;$('toggle').textContent=$('body').hidden?'+':'−';};setInterval(scan,400);scan();}
+if(document.body)mount();else document.addEventListener('DOMContentLoaded',mount,{once:true});
 })();
