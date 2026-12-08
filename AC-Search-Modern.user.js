@@ -11,7 +11,7 @@
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-end
-// @version  1.7
+// @version  1.8
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
 // @updateURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
 // @connect    baidu.com
@@ -388,6 +388,8 @@
 // @grant    GM_addValueChangeListener
 // @grant    unsafeWindow
 // @namespace 1353464539@qq.com
+// @notes      1.8: 恢复百度移动端自动翻页、跨域兜底与追加结果二次净化。
+// @notes      1.7: 百度真实网页路由与深度净化。
 // @notes      1.6: 百度移动端结果识别、广告净化、样式兜底与运行诊断。
 // @notes      1.5: Stay 匹配规则、PNG 图标、GM API 兼容及百度百科布局保护。
 // ==/UserScript==
@@ -403,6 +405,7 @@
 // 2026-12-08 · V1.3：增加移动端独立适配、触屏交互和动态结果识别；移动端保留原生翻页。
 // 2026-12-08 · V1.4：修复桌面单列居中；本地 CSS 覆盖旧版左偏移，宽屏侧栏按空间显示。
 // 2026-12-08 · V1.5：标准 match、PNG 图标、精简介绍、Stay GM API 兼容；百度百科等富结果布局保护。
+// 2026-12-08 · V1.8：恢复百度移动端自动翻页，支持连续加载、错误重试及追加结果二次净化。
 // 2026-12-08 · V1.7：根据 Safari 实际归档修复百度 /from=…/s 路由；新增竞价广告、推荐、视频及 App 推广规则。
 // 2026-12-08 · V1.6：百度移动端扩展结果识别、广告及 App 推广过滤、本地样式兜底与统计。
 // V1.1：Modern 改版的 GitHub 发布版本，使用独立版本号和更新地址。
@@ -1941,7 +1944,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       if (acMobile) $('.intro').textContent='点击结果下方的屏蔽按钮即可屏蔽网站；屏蔽后可撤销，或在规则页管理。';
       const names = { baidu:'百度', google:'Google', bing:'Bing', duck:'DuckDuckGo', haosou:'360 搜索', baidu_xueshu:'百度学术', google_scholar:'Google 学术' };
       const siteKey = engine === 'google_scholar' ? 'google' : engine === 'baidu_xueshu' ? 'baidu' : engine;
-      $('#engine').textContent = (names[engine] || engine) + ' · V1.7 · LuQi UserScripts' + (acMobile && acMobileEngines.includes(engine) ? ' · 移动端' : '');
+      $('#engine').textContent = (names[engine] || engine) + ' · V1.8 · LuQi UserScripts' + (acMobile && acMobileEngines.includes(engine) ? ' · 移动端' : '');
       $('#advanced').href = CONST.openSeetingsUrl || 'https://ac-baidu.tujidu.com/pages/custom/#' + engine;
       function countRules() { $('#count').textContent = $('#rules').value.split(/\r?\n/).filter(x => x.trim()).length + ' 条'; }
       let toastTimer, toastAction;
@@ -1985,7 +1988,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       function updateSummary(){
         $('#layoutSummary').textContent=$('#layout').selectedOptions[0]?.textContent || '当前布局';
         const active=['isAdsEnable','isRedirectEnable','isBlockEnable','isAutopage'].filter(k=>$('#'+k).checked && !$('#'+k).disabled).length;
-        $('#filterSummary').textContent=active+' / '+(acMobile && acMobileEngines.includes(engine) ? 3 : 4)+' 项核心净化功能已开启';
+        $('#filterSummary').textContent=active+' / '+(acMobile && acMobileEngines.includes(engine) && engine !== 'baidu' ? 3 : 4)+' 项核心净化功能已开启';
       }
       function show() {
         if (dialog.open) return;
@@ -1996,8 +1999,13 @@ button.ac-modern-reveal[hidden]{display:none!important;}
         if (acMobile && acMobileEngines.includes(engine)) {
           $('#layout').value = '2';
           $('#layout').closest('.setting').querySelector('small').textContent='移动端自适应单列，不改变桌面布局';
-          $('#isAutopage').disabled = true; $('#isAutopage').checked = false;
-          $('#isAutopage').closest('.setting').querySelector('small').textContent='移动端使用搜索引擎原生翻页';
+          if(engine==='baidu'){
+            $('#isAutopage').disabled=false;
+            $('#isAutopage').closest('.setting').querySelector('small').textContent='下滑接近页尾，连续追加下一页搜索结果';
+          }else{
+            $('#isAutopage').disabled = true; $('#isAutopage').checked = false;
+            $('#isAutopage').closest('.setting').querySelector('small').textContent='移动端使用搜索引擎原生翻页';
+          }
           $('#isRightDisplayEnable').disabled = true; $('#isRightDisplayEnable').checked = false;
           $('#isRightDisplayEnable').closest('.setting').querySelector('small').textContent='移动端保留原生信息区域';
           $('#isDarkModeEnable').closest('.setting').querySelector('small').textContent='移动端启用轻量卡片暗色样式';
@@ -3383,6 +3391,110 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
     }
     return new Set([...found].filter(n=>![...found].some(p=>p!==n&&p.contains(n))));
   }
+  // V1.8: mobile Baidu incremental pager. Use only the site's actual next link;
+  // do not execute scripts from fetched documents or replace the current page.
+  function bindMobileBaiduPager(schedule) {
+    const rootSelector='#results,#content_left';
+    const unitSelector='.result,.c-result,.result-op,.c-result-op,.c-container,[tpl],[data-tpl],div[class^="ec_r_"],div[class*=" ec_r_"]';
+    const query=u=>u.searchParams.get('word')??u.searchParams.get('wd')??u.searchParams.get('q')??'';
+    const offset=u=>Number(u.searchParams.get('pn')||0);
+    const valid=u=>u && /^https?:$/.test(u.protocol) && /^(www|m|www1|ipv6)\.baidu\.com$|^baidu\.com$/i.test(u.hostname) && !u.username && !u.password && /^\/(?:[\w]+=[^/]+\/)*s\/?$/.test(u.pathname) && Number.isSafeInteger(offset(u)) && offset(u)>=0;
+    const urlOf=(raw,base)=>{try{return new URL(raw,base)}catch{return null}};
+    function nextLink(doc,base,min){
+      const candidates=doc.querySelectorAll('#page-controller a.new-nextpage-only[href],#page-controller a.new-nextpage[href],#page-controller a[href],#page a.n[href],a[rel="next"][href]');
+      return [...candidates].map(a=>({a,u:urlOf(a.getAttribute('href'),base)})).filter(({a,u})=>valid(u)&&query(u)===query(new URL(base))&&offset(u)>min&&(a.matches('.new-nextpage-only,.new-nextpage,[rel="next"]')||/下一页|next/i.test(a.textContent+' '+(a.getAttribute('aria-label')||'')+' '+(a.parentElement?.textContent||'')))).sort((a,b)=>offset(a.u)-offset(b.u))[0]||null;
+    }
+    function fingerprint(n){
+      const raw=n.querySelector('[data-click-info]')?.getAttribute('data-click-info');
+      try{const k=JSON.parse(raw||'{}').clk_info?.urlsign;if(k)return 'sign:'+k}catch{}
+      const heading=n.querySelector('h3,h2,.c-title,.c-title-text');
+      const title=(heading?.textContent||'').replace(/\s+/g,'').slice(0,180);
+      return title?'title:'+title:'';
+    }
+    function clean(node,base){
+      const clone=node.cloneNode(true);
+      clone.querySelectorAll('script,style,link,iframe,object,embed,base,meta,form,template,svg,video,audio').forEach(x=>x.remove());
+      for(const n of [clone,...clone.querySelectorAll('*')]){
+        for(const attr of [...n.attributes]){
+          if(/^on/i.test(attr.name)||/^(srcdoc|srcset|ping|autoplay|autofocus)$/i.test(attr.name))n.removeAttribute(attr.name);
+          else if(/^(href|src|rl-link-href|data-src|data-mdurl|mu|data-mu)$/i.test(attr.name)&&attr.value){
+            const u=urlOf(attr.value,base);if(u&&/^https?:$/.test(u.protocol))n.setAttribute(attr.name,u.href);else n.removeAttribute(attr.name);
+          }
+        }
+        if(n.id&&document.getElementById(n.id))n.removeAttribute('id');
+      }
+      clone.setAttribute('data-ac-paged','');
+      // Baidu's mobile cards often use JS-managed article links instead of anchors.
+      // Add a real title link to imported cards without relying on remote scripts.
+      for(const article of clone.querySelectorAll('article[rl-link-href]')){
+        const heading=article.querySelector('h3,h2,.c-title');
+        if(!heading||heading.querySelector('a[href]')||heading.closest('a[href]'))continue;
+        const direct=CONST.curConfig.isRedirectEnable?acMobileDirect(clone,null):null, target=direct||urlOf(article.getAttribute('rl-link-href'),base);
+        if(!target||!/^https?:$/.test(target.protocol))continue;
+        const a=clone.ownerDocument.createElement('a');a.href=target.href;a.textContent=heading.textContent.trim();
+        if(a.textContent)heading.replaceChildren(a);
+      }
+      return document.importNode(clone,true);
+    }
+    async function request(u){
+      const fetchPage=async target=>{const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),12000);try{const r=await fetch(target.href,{credentials:'same-origin',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);return {html:await r.text(),url:r.url||target.href};}finally{clearTimeout(timeout)}};
+      if(u.origin===location.origin){try{return await fetchPage(u)}catch{/* try the manager request as fallback */}}
+      // Cross-origin www -> m links need manager privileges. Fall back to the
+      // same search path on the current Baidu host if the manager rejects it.
+      try{return await new Promise((resolve,reject)=>{
+        let done=false;const finish=(fn,value)=>{if(done)return;done=true;clearTimeout(timer);fn(value)};
+        const timer=setTimeout(()=>finish(reject,Error('请求超时')),12000);
+        const success=r=>{if(!r||r.status<200||r.status>=300||typeof r.responseText!=='string')finish(reject,Error('跨域请求失败'));else finish(resolve,{html:r.responseText,url:r.finalUrl||r.finalURL||u.href})};
+        const failure=()=>finish(reject,Error('跨域请求失败'));
+        try{const ret=acRequest({method:'GET',url:u.href,timeout:10000,onload:success,onerror:failure,ontimeout:failure,onabort:failure});if(ret&&typeof ret.then==='function')ret.then(r=>{if(r&&typeof r.responseText==='string')success(r)},failure)}catch{failure()}
+      })}catch(e){if(u.origin===location.origin)throw e;const alias=new URL(u.href);alias.protocol=location.protocol;alias.host=location.host;return fetchPage(alias)}
+    }
+    let root=null, pageKey='', loaded=0, lastOffset=0, busy=false, failed=false, ended=false, next=null, previousY=window.scrollY, queued=false;
+    let control=null, status=null, button=null, keys=new Set();
+    const setState=(text,enabled)=>{if(status&&status.textContent!==text)status.textContent=text;if(button){button.hidden=!enabled;button.style.display=enabled?'block':'none'}};
+    function init(){
+      const current=new URL(location.href), currentRoot=document.querySelector(rootSelector), key=current.href;
+      if(!CONST.curConfig.isAutopage||!mobileSearchPage('baidu')||!currentRoot){control?.remove();control=null;return false}
+      if(root!==currentRoot||key!==pageKey){control?.remove();control=null;root=currentRoot;pageKey=key;loaded=0;lastOffset=offset(current);busy=false;failed=false;ended=false;next=null;keys=new Set([...root.children].filter(n=>n.matches(unitSelector)).map(fingerprint).filter(Boolean));}
+      if(!next&&!ended)next=nextLink(document,current.href,lastOffset);
+      if(!next&&!ended)return false;
+      if(!control?.isConnected){
+        control=document.createElement('div');control.id='ac-mobile-pager';control.style.cssText='text-align:center;padding:16px 12px;color:inherit;font:13px/1.6 system-ui,sans-serif;';
+        status=document.createElement('span');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+        button=document.createElement('button');button.type='button';button.textContent='加载下一页';button.style.cssText='display:block;margin:8px auto 0;padding:10px 18px;min-height:44px;border:1px solid #aeb8c8;border-radius:12px;background:transparent;color:inherit;font:inherit;';button.addEventListener('click',()=>load(true));control.append(status,button);root.after(control);
+        setState(ended?'已到最后一页':'继续下滑，自动加载下一页',!ended);
+      }
+      return true;
+    }
+    async function load(manual=false){
+      if(!init()||busy||ended||!next||(!manual&&failed))return;
+      const target=next.u, localRoot=root, localKey=pageKey;busy=true;failed=false;setState('正在加载下一页…',false);
+      try{
+        const response=await request(target);
+        if(localRoot!==document.querySelector(rootSelector)||localKey!==location.href)return;
+        const final=urlOf(response.url,target.href);
+        if(!valid(final)||query(final)!==query(target)||offset(final)!==offset(target))throw Error('下一页地址异常');
+        const doc=new DOMParser().parseFromString(response.html,'text/html'), source=doc.querySelector(rootSelector);
+        if(!source)throw Error('没有找到搜索结果');
+        const nodes=[...source.children].filter(n=>n.matches(unitSelector));
+        const fresh=[], newKeys=new Set();
+        for(const node of nodes){const key=fingerprint(node);if(key&&(keys.has(key)||newKeys.has(key)))continue;if(key)newKeys.add(key);fresh.push(clean(node,final.href));}
+        // Do not advance on a CAPTCHA, repeated first page or empty response.
+        if(!fresh.some(n=>!n.matches('div[class^="ec_r_"],div[class*=" ec_r_"]')&&n.querySelector('h3,h2,.c-title,article[rl-link-href]')))throw Error('没有新的有效结果');
+        const marker=document.createElement('div');marker.className='ac-mobile-page-divider';marker.textContent='第 '+(Math.floor(offset(target)/10)+1)+' 页';marker.style.cssText='text-align:center;font:12px/2 system-ui,sans-serif;opacity:.65;padding:8px 0;';
+        const fragment=document.createDocumentFragment();fragment.append(marker,...fresh);root.insertBefore(fragment,root.querySelector(':scope > #results-after'));
+        for(const k of newKeys)keys.add(k);loaded++;lastOffset=offset(target);const following=nextLink(doc,final.href,lastOffset);
+        const native=nextLink(document,localKey,-1)?.a;
+        if(native&&following){native.href=following.u.href;native.removeAttribute('data-ivk');}
+        if(native&&!following){const controller=native.closest('#page-controller');if(controller){controller.hidden=true;controller.style.setProperty('display','none','important');}}
+        next=following;ended=!following;button.textContent='加载下一页';setState(ended?'已到最后一页':'已追加 '+loaded+' 页 · 继续下滑加载',!ended);schedule();
+      }catch(e){if(localKey===location.href&&localRoot===document.querySelector(rootSelector)){failed=true;button.textContent='重试加载';setState('加载失败，可重试或使用百度原生下一页',true);console.debug('[搜索净化] 自动翻页:',e);}}
+      finally{if(localKey===pageKey&&localRoot===root)busy=false;}
+    }
+    window.addEventListener('scroll',()=>{const y=window.scrollY,down=y>previousY;previousY=y;if(!down||queued)return;queued=true;requestAnimationFrame(()=>{queued=false;if(!init()||busy||failed||ended||document.hidden)return;const r=control.getBoundingClientRect();if(r.top<=window.innerHeight+350&&(r.bottom>=-100||document.documentElement.scrollHeight-window.scrollY-window.innerHeight<100))load();});},{passive:true});
+    return init;
+  }
+
   function startMobile() {
     const engine=CONST.options.siteName, profile=mobileProfiles[engine];
     // Reversible inline fallback for managers/pages where an injected stylesheet is overridden.
@@ -3484,8 +3596,9 @@ body.ac-mobile.ac-mobile-dark.ac-modern-theme [data-ac-mobile-card] :is(p,cite,.
 
       PageBlockFunc.curSite={...PageBlockFunc.curSite,MainType:'[data-ac-mobile-card]',BlockType:'[data-ac-mobile-heading]',Stype_Normal:'a[href]'};
       let timer=null;
-      const schedule=()=>{if(timer===null)timer=setTimeout(()=>{timer=null;try{run()}catch(e){console.warn('[AC Mobile]',e)}},100);};
+      const schedule=()=>{if(timer===null)timer=setTimeout(()=>{timer=null;try{run();refreshPager()}catch(e){console.warn('[AC Mobile]',e)}},100);};
       // Observe native DOM updates without continuously polling or reacting to our own attributes.
+      const refreshPager=engine==='baidu'?bindMobileBaiduPager(schedule):()=>false;
       const observer=new MutationObserver(records=>{if(records.some(r=>!r.target.closest?.('#ac-modern-ui') &&
         (r.type!=='attributes'||!['style','class'].includes(r.attributeName)||
         (r.attributeName==='style'&&(managedAds.has(r.target)||managedCards.has(r.target)))||
