@@ -11,7 +11,7 @@
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-end
-// @version  2.1
+// @version  2.2
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
 // @updateURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
 // @connect    baidu.com
@@ -388,6 +388,7 @@
 // @grant    GM_addValueChangeListener
 // @grant    unsafeWindow
 // @namespace 1353464539@qq.com
+// @notes      2.2: AI 搜索保留 ChatGPT，新增豆包、千问、DeepSeek，并提供关键词复制兜底。
 // @notes      2.1: 百度桌面深度净化，隐藏右栏及独立相关搜索，保留其他搜索功能。
 // @notes      1.10: 搜索快捷栏扩展为四分类、24 个入口。
 // @notes      1.9: 新增左侧搜索引擎快捷切换，保留当前关键词，手机折叠入口。
@@ -400,6 +401,7 @@
 // ============================================================================
 // A. LuQi UserScripts · 改版维护记录（非 AC 原版发布）
 // ============================================================================
+// 2026-12-08 · V2.2：调整 AI 搜索入口，增加关键词复制功能。
 // 项目名称：搜索净化 / Search Clean
 // 维护者：LuQiRay（陆柒）
 // 原作者：AC；原版基线：V27.20；原版权及 GPL-3.0-only 许可保留。
@@ -1951,7 +1953,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       if (acMobile) $('.intro').textContent='点击结果下方的屏蔽按钮即可屏蔽网站；屏蔽后可撤销，或在规则页管理。';
       const names = { baidu:'百度', google:'Google', bing:'Bing', duck:'DuckDuckGo', haosou:'360 搜索', baidu_xueshu:'百度学术', google_scholar:'Google 学术' };
       const siteKey = engine === 'google_scholar' ? 'google' : engine === 'baidu_xueshu' ? 'baidu' : engine;
-      $('#engine').textContent = (names[engine] || engine) + ' · V2.1 · LuQi UserScripts' + (acMobile && acMobileEngines.includes(engine) ? ' · 移动端' : '');
+      $('#engine').textContent = (names[engine] || engine) + ' · V2.2 · LuQi UserScripts' + (acMobile && acMobileEngines.includes(engine) ? ' · 移动端' : '');
       $('#advanced').href = CONST.openSeetingsUrl || 'https://ac-baidu.tujidu.com/pages/custom/#' + engine;
       function countRules() { $('#count').textContent = $('#rules').value.split(/\r?\n/).filter(x => x.trim()).length + ' 条'; }
       let toastTimer, toastAction;
@@ -3677,9 +3679,9 @@ body.ac-mobile.ac-mobile-dark.ac-modern-theme [data-ac-mobile-card] :is(p,cite,.
       {"group":2,"id":"youtube","label":"YouTube","mark":"YT","color":"#cc0000","url":"https://www.youtube.com/results","param":"search_query"},
       {"group":2,"id":"x","label":"X","mark":"X","color":"#171717","url":"https://x.com/search?src=typed_query","param":"q"},
       {"group":3,"id":"chatgpt","label":"ChatGPT","mark":"AI","color":"#16806d","url":"https://chatgpt.com/?hints=search","param":"q"},
-      {"group":3,"id":"perplexity","label":"Perplexity","mark":"P","color":"#276c78","url":"https://www.perplexity.ai/search","param":"q"},
-      {"group":3,"id":"metaso","label":"秘塔","mark":"秘","color":"#365bd5","url":"https://metaso.cn/","param":"q"},
-      {"group":3,"id":"nano","label":"纳米AI","mark":"纳","color":"#4368e0","url":"https://n.cn/search/","param":"q"}
+      {"group":3,"id":"doubao","label":"豆包","mark":"豆","color":"#4568e8","url":"https://www.doubao.com/chat/","param":"q"},
+      {"group":3,"id":"qianwen","label":"千问","mark":"千","color":"#6954d9","url":"https://www.qianwen.com/","param":"q"},
+      {"group":3,"id":"deepseek","label":"DeepSeek","mark":"DS","color":"#4d6bfe","url":"https://chat.deepseek.com/","param":"q"}
     ];
     const host = document.createElement('div'); host.id='ac-search-switcher'; host.hidden=true;
     const root=host.attachShadow({mode:'open'});
@@ -3695,17 +3697,22 @@ body.ac-mobile.ac-mobile-dark.ac-modern-theme [data-ac-mobile-card] :is(p,cite,.
       .query{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 5px 8px;border-bottom:1px solid var(--line);margin:0 0 4px}
       .categories{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:5px 0 8px}.category{border:1px solid var(--line);background:var(--bg);border-radius:7px;min-height:34px;padding:5px 2px;color:var(--muted);font-size:11px}.category[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--hover);font-weight:700}.category:hover{background:var(--hover)}nav{display:grid;gap:3px}.hint{font-size:10px;color:var(--muted);padding:6px 4px 2px;line-height:1.5;margin:0}.label{overflow:hidden;text-overflow:ellipsis}a{display:flex;align-items:center;gap:8px;min-height:39px;border-radius:9px;padding:5px 6px;text-decoration:none!important;white-space:nowrap;cursor:pointer;border:1px solid transparent}a:hover,a:focus-visible{background:var(--hover)}a[aria-current=page]{background:var(--hover);border-color:var(--line);cursor:default;color:var(--accent)}.mark{display:grid;place-items:center;width:26px;height:26px;flex:0 0 26px;color:#fff;border-radius:7px;font-weight:700;font-size:14px}.mark[data-small]{font-size:10px}.label{font-size:12px;font-weight:500}.current{margin-left:auto;font-size:10px;color:var(--accent)}
       :host([data-compact]){left:max(5px,env(safe-area-inset-left,0px))!important;top:auto!important;bottom:calc(105px + env(safe-area-inset-bottom,0px))!important;transform:none!important}.panel{max-height:calc(100dvh - 140px)}:host([data-compact]) .panel{width:192px}:host([data-compact]) .category{min-height:44px}:host([data-compact]) a{min-height:44px}:host([data-compact]) .close{width:44px;height:44px}
+      .copy-query{width:100%;min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--hover);color:var(--accent);font-size:12px;margin-top:6px;padding:6px;}:host([data-compact]) .copy-query{min-height:44px}
       @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-    </style><button class="toggle" type="button" aria-label="切换搜索引擎" aria-expanded="false" title="切换搜索引擎"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="5.5"/><path d="m14 14 4 4M16 5h5m-2-2 2 2-2 2M3 20h5m-3-2-2 2 2 2"/></svg></button><section class="panel" aria-label="搜索引擎快捷切换" hidden><div class="head"><strong>切换搜索引擎</strong><button type="button" class="close" aria-label="收起搜索引擎">×</button></div><p class="query"></p><div class="categories" role="group" aria-label="搜索分类"></div><nav aria-label="搜索引擎列表"></nav><p class="hint">点击后使用当前关键词搜索</p></section>`;
+    </style><button class="toggle" type="button" aria-label="切换搜索引擎" aria-expanded="false" title="切换搜索引擎"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="5.5"/><path d="m14 14 4 4M16 5h5m-2-2 2 2-2 2M3 20h5m-3-2-2 2 2 2"/></svg></button><section class="panel" aria-label="搜索引擎快捷切换" hidden><div class="head"><strong>切换搜索引擎</strong><button type="button" class="close" aria-label="收起搜索引擎">×</button></div><p class="query"></p><div class="categories" role="group" aria-label="搜索分类"></div><nav aria-label="搜索引擎列表"></nav><button class="copy-query" type="button" hidden>复制当前关键词</button><p class="hint" aria-live="polite">点击后使用当前关键词搜索</p></section>`;
     const toggle=root.querySelector('.toggle'), panel=root.querySelector('.panel'), query=root.querySelector('.query'), nav=root.querySelector('nav');
     const links=new Map(), categoryButtons=[];
+    const copyQuery=root.querySelector('.copy-query');
+    const hint=root.querySelector('.hint');
+    const aiHint='携带关键词跳转；若未自动填入，请先复制再粘贴。可能需要登录。';
     let activeGroup=0;
     const categories=root.querySelector('.categories');
     function selectGroup(index){
       activeGroup=index;
       for(const [i,b] of categoryButtons.entries())b.setAttribute('aria-pressed',String(i===index));
       for(const engine of engines){const a=links.get(engine.id);if(a)a.hidden=engine.group!==index;}
-      root.querySelector('.hint').textContent=index===1?'V2EX、吾爱、恩山使用 Google 站点限定搜索':index===3?'AI 服务可能需要登录或确认发送':'点击后使用当前关键词搜索';
+      copyQuery.hidden=index!==3;
+      hint.textContent=index===1?'V2EX、吾爱、恩山使用 Google 站点限定搜索':index===3?aiHint:'点击后使用当前关键词搜索';
     }
     for(const [i,name] of groups.entries()){
       const b=document.createElement('button');b.type='button';b.className='category';b.dataset.group=String(i);b.textContent=name;b.setAttribute('aria-pressed',String(i===0));b.addEventListener('click',()=>selectGroup(i));categories.append(b);categoryButtons.push(b);
@@ -3718,6 +3725,18 @@ body.ac-mobile.ac-mobile-dark.ac-modern-theme [data-ac-mobile-card] :is(p,cite,.
       a.append(mark,label,current);nav.append(a);links.set(engine.id,a);
       a.addEventListener('click',e=>{const value=readQuery();if(!value||engine.id===CONST.options.siteName){e.preventDefault();return;}a.href=destination(engine,value);setOpen(false);});
     }
+    copyQuery.addEventListener('click',async()=>{
+      const value=readQuery();if(!value)return;
+      let copied=false;
+      try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(value);copied=true;}}catch(e){}
+      if(!copied){
+        const field=document.createElement('textarea');field.value=value;
+        field.style.cssText='position:fixed;left:0;top:0;opacity:0;pointer-events:none;';
+        field.setAttribute('readonly','');document.body.append(field);
+        try{field.select();field.setSelectionRange(0,value.length);copied=document.execCommand('copy');}catch(e){}finally{field.remove();}
+      }
+      if(activeGroup===3)hint.textContent=copied?'已复制关键词，打开 AI 后可直接粘贴。':'复制失败，请手动复制搜索框里的关键词。';
+    });
     selectGroup(activeGroup);
     function readQuery(){
       const p=new URLSearchParams(location.search), path=location.pathname, site=CONST.options.siteName;
