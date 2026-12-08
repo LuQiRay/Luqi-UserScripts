@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Udesk 会员画像 · 浏览器会话版
 // @namespace    local.member.quicklook
-// @version      0.2.1
+// @version      0.3.0
 // @description  通过已登录的 CRM 标签页查询来电会员摘要，无本机端口
 // @match        https://joeone.s4.udesk.cn/entry/*
 // @match        https://crm.joeone.net/portal/*
@@ -25,7 +25,7 @@ if(location.origin==='https://crm.joeone.net'){
   async function api(path,body){
     const opts={method:body?'POST':'GET',credentials:'include',headers:{Accept:'application/json, text/plain, */*',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})};
     const ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),10000);opts.signal=ctrl.signal;
-    try{const r=await nativeFetch(API+path,opts);if(r.status===401||r.status===403)throw Error('CRM 认证未通过：需要管理员提供原生授权请求适配器');if(!r.ok)throw Error('CRM HTTP '+r.status);const d=await r.json();if(d.success===false||d.ok===false)throw Error('CRM 返回业务错误');return d;}finally{clearTimeout(t);}
+    try{const r=await nativeFetch(API+path,opts);if(r.status===401||r.status===403)throw Error('CRM HTTP '+r.status+'：浏览器 Cookie 请求未获授权，请在 CRM 原生页面确认登录状态');if(!r.ok)throw Error('CRM HTTP '+r.status);const d=await r.json();if(d.success===false||d.ok===false)throw Error('CRM 返回业务错误');return d;}finally{clearTimeout(t);}
   }
   function rows(d){if(Array.isArray(d))return d;for(const k of ['dataList','list','records','rows','content','data']){if(Array.isArray(d?.[k]))return d[k];}if(d?.data&&typeof d.data==='object')return rows(d.data);throw Error('CRM 返回结构未识别');}
   function pick(objects,keys){for(const key of keys){for(const obj of objects){const v=obj?.[key];if((typeof v==='string'||typeof v==='number')&&String(v).trim())return String(v);}}return '—';}
@@ -34,9 +34,10 @@ if(location.origin==='https://crm.joeone.net'){
     if(!hits.length)return {empty:true};if(hits.length!==1)throw Error('匹配到多条会员记录，请在 CRM 核对');
     const row=hits[0],mid=row.memberId;if(!mid)throw Error('缺少会员标识');
     let detail={},warning='';try{const d=await api('memberInfo/full?memberProgramCode=JOEONE&memberId='+encodeURIComponent(mid));detail=d.data??d;}catch(e){warning=e.message;}
-    const objs=[detail,detail.memberInfo,detail.member,row];
+    let base={};try{const b=await api('member/baseInfo?memberProgramCode=JOEONE&memberId='+encodeURIComponent(mid));base=b.data??b;}catch(e){warning=warning||e.message;}
+    const objs=[base,detail,detail.memberInfo,detail.member,row];
     const out={offline:pick(objs,['currentGradeNameOffline','gradeNameOffline']),online:pick(objs,['currentGradeNameOnline','onlineGradeName']),join:pick(objs,['enrollTime','registerTime','joinTime','regTime','enrollDate','joinDate']),channel:pick(objs,['enrollChannelName','enrollChannel']),shop:pick(objs,['enrollShopName']),affiliation:pick(objs,['ascriptionChannelName','ascriptionChannel'])};
-    await Promise.all([['600003','online'],['600010','offline']].map(async ([gradeHierarchyId,key])=>{if(out[key]!=='—')return;try{const r=rows(await api('gradeRecord/list',{memberProgramCode:'JOEONE',memberId:String(mid),gradeHierarchyId,pageNo:0,pageSize:20}));r.sort((a,b)=>String(b.created||'').localeCompare(String(a.created||'')));if(r[0]?.currentGradeName){out[key]=String(r[0].currentGradeName)+'（最近变更）';}}catch(e){warning=warning||e.message;}}));
+    await Promise.all([['600003','online'],['600010','offline']].map(async ([gradeHierarchyId,key])=>{if(out[key]!=='—')return;try{const r=await api('memberGrade/query?memberProgramCode=JOEONE&memberId='+encodeURIComponent(mid)+'&gradeHierarchyId='+encodeURIComponent(gradeHierarchyId));const g=r.data??r;if(typeof g.gradeName==='string'&&g.gradeName.trim())out[key]=g.gradeName;}catch(e){warning=warning||e.message;}}));
     return {out,warning};
   }
   const tab=id();let busy=false,last='';function beat(){GM_setValue(HEART,{at:Date.now(),tab});}beat();setInterval(beat,4000);
