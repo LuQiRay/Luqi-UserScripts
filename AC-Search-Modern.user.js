@@ -12,8 +12,10 @@
 // @create     2015-11-25
 // @run-at     document-start
 // @version    27.20.1
-// @downloadURL none
-// @updateURL none
+// @homepageURL  https://github.com/LuQiRay/Luqi-UserScripts
+// @supportURL   https://github.com/LuQiRay/Luqi-UserScripts/issues
+// @updateURL    https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
+// @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
 // @note    Local Modern modification: original AC / GPL-3.0-only retained.
 // @connect    baidu.com
 // @connect    google.com
