@@ -1,22 +1,19 @@
 // ==UserScript==
-// @name    搜索净化
-// @name:en    AC-baidu-google_sogou_bing_RedirectRemove_favicon_adaway_TwoLine
-// @name:zh    搜索净化
-// @name:ja    AC-baidu-重定向最適化Baiduの搜狗のGoogleのBing検索結果のリダイレクト除去+favicon
-// @description  1.繞過百度、搜狗、谷歌、好搜搜索結果中的自己的跳轉鏈接，直接訪問原始網頁-反正都能看懂 2.新增自定义网站拦截功能 3添加Favicon显示 4.页面CSS 5.添加计数 6.开关选择以上功能 7.自动翻页功能
-// @description:en  1.bypass the redirect link at baidu\sogou\google\haosou; 2.remove ads at baidu; 3.add Favicon for each website; 4.render your own style; 5.counter; 6.Switch to handle all 7.Auto Pager
-// @description:ja  1.迂回Baidu、Sogou、Google、Haosou検索検索結果の中の自分の遷移リンク; 2.Baiduの余分な広告を取り除く; 3.コメントを追加; 4.ページのカスタムCSP; 5.カウントを追加; 6.スイッチは以上の機能を選択します; 7.自動ページめくり.
-// @icon    https://ae01.alicdn.com/kf/Hac1a58055c5047cdb91349e91aa208d5k.jpg
+// @name  搜索净化
+// @name:en  Search Clean
+// @name:zh  搜索净化
+// @name:ja  検索クリーン
+// @description  让搜索更清爽：极简卡片、多列布局、广告过滤、域名屏蔽、链接直达、自动翻页。页面内设置，一键撤销屏蔽。
+// @description:en  Cleaner search results, ad filtering, domain blocking, direct links, layouts, auto paging and in-page settings.
+// @description:ja  検索結果の整理、広告・ドメインのフィルタリング、レイアウト変更、ページ内設定。
+// @icon  data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzI1NjNlYiIvPjxjaXJjbGUgY3g9IjI3IiBjeT0iMjciIHI9IjEzIiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjQiLz48cGF0aCBkPSJtMzcgMzcgMTMgMTNNNDQgMTJ2MTJtLTYtNmgxMiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=
 // @author     AC
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-start
-// @version    1.1
-// @homepageURL  https://github.com/LuQiRay/Luqi-UserScripts
-// @supportURL   https://github.com/LuQiRay/Luqi-UserScripts/issues
-// @updateURL    https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
+// @version  1.2
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
-// @note    Local Modern modification: original AC / GPL-3.0-only retained.
+// @updateURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
 // @connect    baidu.com
 // @connect    google.com
 // @connect    google.com.hk
@@ -49,62 +46,10 @@
 // @exclude    https://*.zhidao.baidu.com/*
 // @exclude    https://www.baidu.com/img/*
 // @exclude    https://lens.google.com/*
+// @supportURL  https://github.com/LuQiRay/Luqi-UserScripts/issues
+// @homepageURL  https://github.com/LuQiRay/Luqi-UserScripts
 // @copyright  2015-2026, AC
-// @lastmodified  2026-06-18
-// @note    2026.06-18-V27.20 修复百度错位的问题
-// @note    2026.01-06-V27.19 修复百度、谷歌、必应的一些bug，增加页面加载动画，优化页面资源占用，避免大量的资源占用
-// @note    2025.10-22-V27.18 修复谷歌、百度在不同缩放屏幕下导致的错位问题
-// @note    2025.07-12-V27.17 修复谷歌单双列样式表问题、优化百度样式表；增加less.js资源，避免jsdelivr异常无法加载
-// @note    2025.06-04-V27.15 修复谷歌单列、双列显示问题；修复谷歌使用百度Icon问题
-// @note    2025.04-11-V27.14 修复百度灰度测试导致的重定向判定规则失效问题
-// @note    2025.03-22-V27.13 修复google更新导致多列问题、修复百度翻页问题
-// @note    2025.03-10-V27.12 修复duckduckGO 样式表问题；新增好搜页面双列支持
-// @note    2025.03-07-V27.11 fix for less.js issue at high version browser, read html without head tag 
-// @note    2025.03-04-V27.10 fix：谷歌百度模式显示效果；Less.js被Q的问题；谷歌第二页脚本问题；
-// @note    2025.01-14-V27.09 fix：谷歌样式生效问题、谷歌显示字体问题、必应去广告失效导致的所有数据丢失问题
-// @note    2024.11-17-V27.07 fix：谷歌排版问题、谷歌翻页后图片无效问题
-// @note    2024.08-26-V27.06 fix：暗黑模式
-// @note    2024.08-19-V27.05 fix：拦截功能、被拦截域名问题、和其他脚本兼容的CSS植入问题、优化域名检测逻辑；
-// @note    2024.08-16-V27.04 修复：谷歌双列加载缓慢、双列效果优化、单列居中效果优化；bing页面bug修复；暗黑模式引入；编号、下划线功能修复；鸭鸭修复 & 勿忘国耻
-// @note    2024.08-09-V27.03 增加字节跳动的Vue地址，避免部分地区打不开lib.baomitu.com导致的脚本无效
-// @note    2024.08-06-V27.02 更换域名，解决SNI拦截问题；优化右侧栏显示逻辑-双列以上隐藏
-// @note    2024.08-06-V27.01 重构-十周年优化版，优化项：1.重构设置功能，提供更强大的设置功能；2.极大优化页面加载动画效果；3.修复现有页面显示和效果（谷歌[主]、必应）单列、多列；4.兼容ViolentMonkey，兼容Firefox浏览器
-// @note    2024.03-05-V26.10 fix: 谷歌白屏的问题；再次支持鸭鸭搜索引擎，鸭鸭三列支持；baidu\Google双列功能
-// @note    2023.12-16-V26.07 日常维护；优化各页面加载卡顿的问题，优化搜索引擎显示效果
-// @note    2023.06-19-V26.06 修复谷歌显示效果的错位问题等，修复谷歌异常白屏问题
-// @note    2022.12-07-V26.04 修复必应错位问题；优化谷歌双列动画问题
-// @note    2022.08-23-V26.03 修复因背景图引起的看不清字的问题;修复百度单列错位问题;修复google自定义按钮不可见
-// @note    2022.08-23-V26.02 加快代码执行速度；减少动画撕裂；替换CDN的md5库
-// @note    2022.08-22-V26.01 因甲癌手术和公司事务停更了2个月，目前补上，推荐更新。 1.修复百度加载缓慢的问题；2.修复谷歌样式加载顺序异常的问题；3.整体优化样式加载时间，更流畅了
-// @note    2022.06-18-V25.09 修复可能出现的脚本参数读取失败导致的脚本不执行的异常 & 修复 拦截规则特殊参数的问题 & 更换CDN地址
-// @note    2022.06-16-V25.06 优化重定向逻辑，部分网站只需要稍作处理，不用做接口请求了，感谢众多搜索引擎的版本迭代更新
-// @note    2022.04-08-V25.05 主要修复Block功能；其次优化样式加载速度-减少撕裂感
-// @note    2022.03-07-V25.04 修复谷歌、必应样式问题；修复并优化拦截功能
-// @note    2022.01-29-V25.02 修复谷歌、百度、必应的部分样式错位的问题
-// @note    2021.12-06-V25.01 修复百度样式偏左 & 修复谷歌样式显示
-// @note    2021.10-31-V24.29 fixed Less requirement for faster Load
-// @note    2021.10-29-V24.27 移除必应能选择的广告；增加自定义样式less的支持
-// @note    2021.09-02-V24.26 修复必应多favicon，修复百度百科问题；修复谷歌一个小问题
-// @note    2021.07-16-V24.25 修复一个bug；兼容百度下搜索股票tag；
-// @note    2021.06-15-V24.24 更换cdn地址
-// @note    2017.05.12 -> 2021.06-15 && V8.6 -> V24.24 各种各样的历史更新记录，从一个版本迭代到另一个版本
-// @note    2017.05.12-V8.4 新增：默认屏蔽谷歌的安全搜索功能
-// @note    2017.05.05-V8.3 修复include范围太小导致的百度知道的屏蔽问题
-// @note    2017.05.04-V8.2 终于修复了百度知道图片替换了文字的这个大BUG; 顺便处理了superapi.zhidao.baidu.com; 新增谷歌搜索结果重定向去除
-// @note    2017.05.04-V8.1 终于修复了百度知道图片替换了文字的这个大BUG，顺便处理了superapi.zhidao.baidu.com
-// @note    2017.05.04-V8.0 终于修复了百度知道图片替换了文字的这个大BUG，待测试
-// @note    2017.03.28-V7.6 修复在ViolentMonkey上的不支持的问题
-// @note    2017.03.28-V7.5 尝试修复chrome上的问题
-// @note    2017.03.21-V7.4 尝试处理Edge上不支持的问题，结果发现是Edge本身的TamperMonkey支持有问题
-// @note    2017.03.19-V7.3 修复打开百度之后再次点击“百度一下”导致的无法更新重定向问题
-// @note    2017.03.19-V7.2 未知原因chrome的MutationObserver无法使用了，继续回归以前的DOMNodeInserted
-// @note    2017.02.17-V7.0 修复搜狗的搜索结果重定向问题+改个名字
-// @note    2017.02.17-V6.9 修复搜狗的搜索结果重定向问题
-// @note    2016.10.27-V6.7 修复了以前的重复请求，现在的请求数应该小了很多，网络也就不卡了，感觉萌萌哒
-// @note    2016.04.24-V6.6 恢复以前的版本，因为兼容性问题
-// @note    2015.12.01-V5.0 加入搜狗的支持，但是支持不是很好
-// @note    2015.11.25-V2.0 优化，已经是真实地址的不再尝试获取
-// @note    2015.11.25-V1.0 完成去掉百度重定向的功能
+// @lastmodified  2026-12-08
 // @resource  baiduCommonStyle   https://ibaidu.tujidu.com/newcss/baiduCommonStyle.less?t=27.20
 // @resource  baiduOnePageStyle  https://ibaidu.tujidu.com/newcss/baiduOnePageStyle.less?t=27.20
 // @resource  baiduTwoPageStyle  https://ibaidu.tujidu.com/newcss/baiduTwoPageStyle.less?t=27.20
@@ -144,7 +89,99 @@
 // @grant    GM_addValueChangeListener
 // @grant    unsafeWindow
 // @namespace 1353464539@qq.com
+// @note    1.2: 安装信息、分类设置、页面统计、首次引导与撤销屏蔽。
 // ==/UserScript==
+
+// ============================================================================
+// A. LuQi UserScripts · 改版维护记录（非 AC 原版发布）
+// ============================================================================
+// 项目名称：搜索净化 / Search Clean
+// 维护者：LuQiRay（陆柒）
+// 原作者：AC；原版基线：V27.20；原版权及 GPL-3.0-only 许可保留。
+// 2026-12-08 · V1.2：更新安装信息、图标、分类设置、页面统计、首次引导、撤销屏蔽；
+//                     将原版说明与历史日志独立归档于下方。基于 V1.1 修改。
+// V1.1：Modern 改版的 GitHub 发布版本，使用独立版本号和更新地址。
+// 改版仓库：https://github.com/LuQiRay/Luqi-UserScripts
+// 说明：以下 B/C 区仅为历史注释，不是生效的 UserScript 元数据。
+// ============================================================================
+// B. AC 原作者脚本说明（原文归档）
+// ============================================================================
+// name: AC-baidu-重定向优化百度搜狗谷歌必应搜索_favicon_双列
+// name:en: AC-baidu-google_sogou_bing_RedirectRemove_favicon_adaway_TwoLine
+// name:zh: AC-baidu-重定向优化百度搜狗谷歌必应搜索_favicon_双列
+// name:ja: AC-baidu-重定向最適化Baiduの搜狗のGoogleのBing検索結果のリダイレクト除去+favicon
+// description: 1.繞過百度、搜狗、谷歌、好搜搜索結果中的自己的跳轉鏈接，直接訪問原始網頁-反正都能看懂 2.新增自定义网站拦截功能 3添加Favicon显示 4.页面CSS 5.添加计数 6.开关选择以上功能 7.自动翻页功能
+// description:en: 1.bypass the redirect link at baidu\sogou\google\haosou; 2.remove ads at baidu; 3.add Favicon for each website; 4.render your own style; 5.counter; 6.Switch to handle all 7.Auto Pager
+// description:ja: 1.迂回Baidu、Sogou、Google、Haosou検索検索結果の中の自分の遷移リンク; 2.Baiduの余分な広告を取り除く; 3.コメントを追加; 4.ページのカスタムCSP; 5.カウントを追加; 6.スイッチは以上の機能を選択します; 7.自動ページめくり.
+// author: AC
+// version: 27.20
+// create: 2015-11-25
+// lastmodified: 2026-06-18
+// copyright: 2015-2026, AC
+// license: GPL-3.0-only
+// homepageURL: https://greasyfork.org/zh-TW/scripts/14178
+// supportURL: https://joinqq.90dao.com
+// home-url2: https://github.com/langren1353/GM_script
+// feedback-url: https://github.com/langren1353/GM_script
+// ============================================================================
+// C. AC 原版历史更新日志（原文归档）
+// ============================================================================
+// 2026.06-18-V27.20 修复百度错位的问题
+// 2026.01-06-V27.19 修复百度、谷歌、必应的一些bug，增加页面加载动画，优化页面资源占用，避免大量的资源占用
+// 2025.10-22-V27.18 修复谷歌、百度在不同缩放屏幕下导致的错位问题
+// 2025.07-12-V27.17 修复谷歌单双列样式表问题、优化百度样式表；增加less.js资源，避免jsdelivr异常无法加载
+// 2025.06-04-V27.15 修复谷歌单列、双列显示问题；修复谷歌使用百度Icon问题
+// 2025.04-11-V27.14 修复百度灰度测试导致的重定向判定规则失效问题
+// 2025.03-22-V27.13 修复google更新导致多列问题、修复百度翻页问题
+// 2025.03-10-V27.12 修复duckduckGO 样式表问题；新增好搜页面双列支持
+// 2025.03-07-V27.11 fix for less.js issue at high version browser, read html without head tag 
+// 2025.03-04-V27.10 fix：谷歌百度模式显示效果；Less.js被Q的问题；谷歌第二页脚本问题；
+// 2025.01-14-V27.09 fix：谷歌样式生效问题、谷歌显示字体问题、必应去广告失效导致的所有数据丢失问题
+// 2024.11-17-V27.07 fix：谷歌排版问题、谷歌翻页后图片无效问题
+// 2024.08-26-V27.06 fix：暗黑模式
+// 2024.08-19-V27.05 fix：拦截功能、被拦截域名问题、和其他脚本兼容的CSS植入问题、优化域名检测逻辑；
+// 2024.08-16-V27.04 修复：谷歌双列加载缓慢、双列效果优化、单列居中效果优化；bing页面bug修复；暗黑模式引入；编号、下划线功能修复；鸭鸭修复 & 勿忘国耻
+// 2024.08-09-V27.03 增加字节跳动的Vue地址，避免部分地区打不开lib.baomitu.com导致的脚本无效
+// 2024.08-06-V27.02 更换域名，解决SNI拦截问题；优化右侧栏显示逻辑-双列以上隐藏
+// 2024.08-06-V27.01 重构-十周年优化版，优化项：1.重构设置功能，提供更强大的设置功能；2.极大优化页面加载动画效果；3.修复现有页面显示和效果（谷歌[主]、必应）单列、多列；4.兼容ViolentMonkey，兼容Firefox浏览器
+// 2024.03-05-V26.10 fix: 谷歌白屏的问题；再次支持鸭鸭搜索引擎，鸭鸭三列支持；baidu\Google双列功能
+// 2023.12-16-V26.07 日常维护；优化各页面加载卡顿的问题，优化搜索引擎显示效果
+// 2023.06-19-V26.06 修复谷歌显示效果的错位问题等，修复谷歌异常白屏问题
+// 2022.12-07-V26.04 修复必应错位问题；优化谷歌双列动画问题
+// 2022.08-23-V26.03 修复因背景图引起的看不清字的问题;修复百度单列错位问题;修复google自定义按钮不可见
+// 2022.08-23-V26.02 加快代码执行速度；减少动画撕裂；替换CDN的md5库
+// 2022.08-22-V26.01 因甲癌手术和公司事务停更了2个月，目前补上，推荐更新。 1.修复百度加载缓慢的问题；2.修复谷歌样式加载顺序异常的问题；3.整体优化样式加载时间，更流畅了
+// 2022.06-18-V25.09 修复可能出现的脚本参数读取失败导致的脚本不执行的异常 & 修复 拦截规则特殊参数的问题 & 更换CDN地址
+// 2022.06-16-V25.06 优化重定向逻辑，部分网站只需要稍作处理，不用做接口请求了，感谢众多搜索引擎的版本迭代更新
+// 2022.04-08-V25.05 主要修复Block功能；其次优化样式加载速度-减少撕裂感
+// 2022.03-07-V25.04 修复谷歌、必应样式问题；修复并优化拦截功能
+// 2022.01-29-V25.02 修复谷歌、百度、必应的部分样式错位的问题
+// 2021.12-06-V25.01 修复百度样式偏左 & 修复谷歌样式显示
+// 2021.10-31-V24.29 fixed Less requirement for faster Load
+// 2021.10-29-V24.27 移除必应能选择的广告；增加自定义样式less的支持
+// 2021.09-02-V24.26 修复必应多favicon，修复百度百科问题；修复谷歌一个小问题
+// 2021.07-16-V24.25 修复一个bug；兼容百度下搜索股票tag；
+// 2021.06-15-V24.24 更换cdn地址
+// 2017.05.12 -> 2021.06-15 && V8.6 -> V24.24 各种各样的历史更新记录，从一个版本迭代到另一个版本
+// 2017.05.12-V8.4 新增：默认屏蔽谷歌的安全搜索功能
+// 2017.05.05-V8.3 修复include范围太小导致的百度知道的屏蔽问题
+// 2017.05.04-V8.2 终于修复了百度知道图片替换了文字的这个大BUG; 顺便处理了superapi.zhidao.baidu.com; 新增谷歌搜索结果重定向去除
+// 2017.05.04-V8.1 终于修复了百度知道图片替换了文字的这个大BUG，顺便处理了superapi.zhidao.baidu.com
+// 2017.05.04-V8.0 终于修复了百度知道图片替换了文字的这个大BUG，待测试
+// 2017.03.28-V7.6 修复在ViolentMonkey上的不支持的问题
+// 2017.03.28-V7.5 尝试修复chrome上的问题
+// 2017.03.21-V7.4 尝试处理Edge上不支持的问题，结果发现是Edge本身的TamperMonkey支持有问题
+// 2017.03.19-V7.3 修复打开百度之后再次点击“百度一下”导致的无法更新重定向问题
+// 2017.03.19-V7.2 未知原因chrome的MutationObserver无法使用了，继续回归以前的DOMNodeInserted
+// 2017.02.17-V7.0 修复搜狗的搜索结果重定向问题+改个名字
+// 2017.02.17-V6.9 修复搜狗的搜索结果重定向问题
+// 2016.10.27-V6.7 修复了以前的重复请求，现在的请求数应该小了很多，网络也就不卡了，感觉萌萌哒
+// 2016.04.24-V6.6 恢复以前的版本，因为兼容性问题
+// 2015.12.01-V5.0 加入搜狗的支持，但是支持不是很好
+// 2015.11.25-V2.0 优化，已经是真实地址的不再尝试获取
+// 2015.11.25-V1.0 完成去掉百度重定向的功能
+// ==================== 原版历史归档结束 ====================
+
 ~(async () => {
   Object.defineProperty(console, 'mylog', {
     value: function () {
@@ -995,15 +1032,6 @@
         ...DefaultConfig.baidu
       }
 
-      // 增加加载动画元素 - 5档极速模式
-      const loader = document.createElement('div')
-      loader.className = 'ac-loading-spinner'
-      loader.innerHTML = '<div></div><div></div><div></div><div></div><div></div>';
-      // 改为等待 body 出现后注入，以此保证合法的 DOM 结构，且 20ms 的频率足以保证加载速度
-      MyApi.safeWaitFunc('body', (bodyNode) => {
-        bodyNode.insertBefore(loader, bodyNode.firstChild);
-      }, 20, true);
-
       this.sortIndex = 1
       this.bingScrollPos = 0
       this.ACConfig = Object.fromEntries(Object.entries(DefaultConfig).map(([key, value]) => [key, {...value, ...(ACConfig?.[key] || {})}])) // 作为临时修改用
@@ -1078,14 +1106,15 @@
     }
 
     bindGM() {
-      GM_registerMenuCommand('AC-重定向脚本设置', function () {
+      GM_registerMenuCommand('搜索净化 · 打开设置', function () {
         if (document.body && typeof PageFunc !== 'undefined') {
           const host = document.getElementById('ac-modern-ui');
           if (host) host.dispatchEvent(new Event('ac-open')); else PageFunc.InsertSettingMenu(true);
         }
       });
-      GM_registerMenuCommand('脚本重置 - 修复脚本', function () {
-        GM.setValue('ACConfig', '{}');
+      GM_registerMenuCommand('搜索净化 · 重置设置（保留屏蔽规则）', async function () {
+        if (!confirm('恢复默认设置？屏蔽规则将保留。')) return;
+        await GM.setValue('ACConfig', '{}');
         location.reload();
       });
     }
@@ -1509,21 +1538,27 @@ button.ac-modern-reveal[hidden]{display:none!important;}
           dialog{color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:22px;padding:0;width:min(480px,calc(100vw - 28px));max-height:min(760px,calc(100dvh - 32px));box-shadow:var(--shadow);overflow:auto;font:inherit;margin:auto}dialog::backdrop{background:#11182766;backdrop-filter:blur(3px)}
           .head{display:flex;justify-content:space-between;align-items:flex-start;padding:22px 22px 16px;border-bottom:1px solid var(--line)}.eyebrow{font-size:11px;letter-spacing:.14em;color:var(--muted);font-weight:700}.head h2{font-size:22px;letter-spacing:-.03em;margin:3px 0 2px}.sub{font-size:12px;color:var(--muted)}.close{border:0;background:var(--surface);border-radius:10px;width:34px;height:34px;font-size:22px;line-height:1}.body{padding:16px 22px}.section{margin-bottom:20px}.section:last-child{margin-bottom:0}.section h3{font-size:12px;color:var(--muted);margin:0 0 9px;font-weight:650;letter-spacing:.04em}.group{border:1px solid var(--line);border-radius:14px;overflow:hidden}.setting{padding:11px 13px;display:flex;align-items:center;justify-content:space-between;gap:14px}.setting+.setting{border-top:1px solid var(--line)}.setting strong{font-size:13px;display:block;font-weight:600}.setting small{display:block;color:var(--muted);font-size:11px;margin-top:2px}.switch{appearance:none;flex:none;width:36px;height:21px;margin:0;position:relative;border-radius:20px;background:var(--line);cursor:pointer;transition:background .15s}.switch::before{content:'';position:absolute;width:15px;height:15px;background:white;border-radius:50%;left:3px;top:3px;box-shadow:0 1px 3px #0003;transition:transform .15s}.switch:checked{background:var(--accent)}.switch:checked::before{transform:translateX(15px)}
           select,textarea{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}select{max-width:55%}textarea{display:block;width:100%;resize:vertical;min-height:96px;line-height:1.6;font:12px/1.6 ui-monospace,Consolas,monospace}.hint{color:var(--muted);font-size:11px;margin:7px 0 0}.rulehead{display:flex;align-items:center;justify-content:space-between}.count{font-size:11px;color:var(--muted)}.foot{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:14px 22px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.foot a{color:var(--muted);font-size:12px;text-decoration:none;margin-right:auto}.foot a:hover{text-decoration:underline}.save{background:var(--accent);color:var(--accent-fg);border:0;border-radius:10px;padding:10px 16px;font-weight:650}.error{color:#d34f4f;font-size:12px;width:100%;margin:0}.error:empty{display:none}@media(max-width:500px){:host{right:12px;bottom:14px}.launcher{padding:9px 11px}.head,.body{padding:15px}.foot{padding:12px 15px}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+          .launcher{border-radius:999px;padding:10px 14px;gap:8px;font-size:13px}.launcher .live{display:none;border-left:1px solid var(--line);padding-left:8px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}.launcher .live:not(:empty){display:inline}.head{padding:20px 24px 16px}.head h2{font-size:23px}.head .eyebrow{letter-spacing:.08em}dialog{width:min(520px,calc(100vw - 28px));max-height:min(780px,calc(100dvh - 28px))}.tabs{display:flex;gap:4px;margin:14px 22px 0;padding:4px;background:var(--surface);border-radius:12px}.tab{flex:1;min-width:0;border:0;border-radius:8px;background:transparent;padding:8px 4px;color:var(--muted);font-size:12px;font-weight:600}.tab[aria-pressed="true"]{background:var(--bg);color:var(--fg);box-shadow:0 1px 4px #0001}.pane[hidden]{display:none!important}.body{min-height:0;padding:16px 22px 20px}.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 16px}.metric{border:1px solid var(--line);padding:12px 10px;border-radius:12px}.metric b{display:block;font-size:23px;line-height:1.25;letter-spacing:-.05em;font-variant-numeric:tabular-nums}.metric span{font-size:11px;color:var(--muted)}.intro{color:var(--muted);font-size:12px;margin:0 0 16px}.quick{display:grid;gap:8px}.shortcut{display:flex;text-align:left;align-items:center;justify-content:space-between;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}.shortcut:hover{background:var(--surface)}.shortcut strong{display:block;font-size:13px}.shortcut small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.shortcut i{font-style:normal;color:var(--muted);font-size:17px}.note{font-size:11px;color:var(--muted);margin:13px 0 0}.foot{padding:12px 22px;justify-content:flex-end}.foot .links{margin-right:auto;display:flex;gap:10px;flex-wrap:wrap}.foot a{margin:0;font-size:11px}.secondary{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:9px;padding:9px 12px;font-weight:600;font-size:12px}.toast{position:absolute;right:0;bottom:56px;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(350px,calc(100vw - 32px));padding:12px 14px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow);font-size:12px}.toast[hidden],.toast button[hidden]{display:none!important}.toast .message{overflow-wrap:anywhere}.toast button{border:0;background:var(--surface);border-radius:7px;white-space:nowrap;padding:5px 8px;font-size:12px;color:var(--accent);font-weight:650}.toast .dismiss{color:var(--muted);font-size:16px;padding:3px 7px}.rule-actions{display:flex;justify-content:flex-end;margin-top:8px}.rule-actions button{font-size:11px}.status-label{font-size:11px;color:var(--muted);margin:0 0 8px}.save:disabled{cursor:not-allowed}@media(max-width:500px){.tabs{margin:12px 15px 0}.body{padding:15px}.foot{padding:10px 15px}.head{padding:15px}.metric{padding:10px 7px}.metric b{font-size:20px}.launcher .live{display:none!important}}
         </style>
-        <button class="launcher" type="button" aria-label="搜索净化设置" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/><circle cx="8" cy="6" r="2" fill="var(--bg)"/><circle cx="15" cy="12" r="2" fill="var(--bg)"/></svg>搜索净化<span class="dot"></span></button>
+        <div class="toast" hidden><span class="message" role="status" aria-live="polite"></span><button class="action" type="button" hidden></button><button class="dismiss" type="button" aria-label="关闭提示">×</button></div>
+        <button class="launcher" type="button" aria-label="搜索净化设置" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/><circle cx="8" cy="6" r="2" fill="var(--bg)"/><circle cx="15" cy="12" r="2" fill="var(--bg)"/></svg>搜索净化<span class="live" aria-hidden="true"></span></button>
         <dialog aria-labelledby="ac-modern-title">
           <div class="head"><div><div class="eyebrow">AC SEARCH / MODERN</div><h2 id="ac-modern-title">搜索净化</h2><div class="sub" id="engine"></div></div><button type="button" class="close" aria-label="关闭">×</button></div>
-          <div class="body"><section class="section"><h3>01 / 外观</h3><div class="group" id="appearance"><label class="setting"><span><strong>结果布局</strong><small>仅当前搜索引擎</small></span><select id="layout"><option value="0">原生布局</option><option value="1">单列靠左</option><option value="2">单列居中</option><option value="3">双列居中</option><option value="4">三列居中</option><option value="5">四列居中</option></select></label></div></section>
-          <section class="section"><h3>02 / 搜索净化</h3><div class="group" id="features"></div></section>
-          <section class="section"><div class="rulehead"><h3>03 / 屏蔽规则</h3><span class="count" id="count"></span></div><textarea id="rules" aria-label="屏蔽域名，每行一条" spellcheck="false" placeholder="example.com\n*.example.net"></textarea><p class="hint">每行一条。域名匹配自身与子域名；支持 * 通配符，保留已有正则规则。保存后刷新页面。</p></section></div>
-          <div class="foot"><p class="error" role="alert"></p><a id="advanced" target="_blank" rel="noopener noreferrer">原版高级设置 ↗</a><button class="save" type="button">保存并应用</button></div>
+          <nav class="tabs" aria-label="设置分类"><button class="tab" type="button" data-tab="overview" aria-pressed="true">概览</button><button class="tab" type="button" data-tab="looks" aria-pressed="false">外观</button><button class="tab" type="button" data-tab="filter" aria-pressed="false">净化</button><button class="tab" type="button" data-tab="domains" aria-pressed="false">规则</button></nav>
+          <div class="body">
+            <section class="pane" data-pane="overview"><p class="status-label">当前页面 · 已识别结果</p><div class="summary"><div class="metric"><b id="visible">0</b><span>未屏蔽</span></div><div class="metric"><b id="blocked">0</b><span>已屏蔽</span></div><div class="metric"><b id="totalRules">0</b><span>已保存规则</span></div></div><p class="intro">悬停搜索结果即可屏蔽网站；屏蔽后可从提示中撤销，或在规则页长期管理。</p><div class="quick"><button type="button" class="shortcut" data-go="looks"><span><strong>个性化外观</strong><small id="layoutSummary">调整结果布局与视觉样式</small></span><i>›</i></button><button type="button" class="shortcut" data-go="filter"><span><strong>净化功能</strong><small id="filterSummary">管理广告过滤、链接直达等</small></span><i>›</i></button><button type="button" class="shortcut" data-go="domains"><span><strong>管理屏蔽规则</strong><small>添加、移除或复制域名规则</small></span><i>›</i></button></div><p class="note">统计仅包含本页已识别结果，不含已移除的广告，也不是累计历史。设置变更需保存并刷新。</p></section>
+            <section class="pane" data-pane="looks" hidden><h3 class="status-label">外观设置 · 布局按站点保存</h3><div class="group" id="appearance"><label class="setting"><span><strong>结果布局</strong><small>仅当前搜索引擎</small></span><select id="layout"><option value="0">原生布局</option><option value="1">单列靠左</option><option value="2">单列居中</option><option value="3">双列居中</option><option value="4">三列居中</option><option value="5">四列居中</option></select></label></div></section>
+            <section class="pane" data-pane="filter" hidden><h3 class="status-label">净化功能 · 全局设置</h3><div class="group" id="features"></div></section>
+            <section class="pane" data-pane="domains" hidden><div class="rulehead"><h3 class="status-label">屏蔽规则 · 全局共享</h3><span class="count" id="count"></span></div><textarea id="rules" aria-label="屏蔽域名，每行一条" spellcheck="false" placeholder="example.com\n*.example.net"></textarea><p class="hint">每行一条；域名匹配自身与子域名，支持 * 通配符，保留已有正则规则。删除对应行并保存即可解除屏蔽。</p><div class="rule-actions"><button class="secondary" id="copyRules" type="button">复制规则</button></div></section>
+          </div>
+          <div class="foot"><p class="error" role="alert"></p><div class="links"><a href="https://github.com/LuQiRay/Luqi-UserScripts" target="_blank" rel="noopener noreferrer">项目主页 ↗</a><a id="advanced" target="_blank" rel="noopener noreferrer">原版高级设置 ↗</a></div><button class="save" type="button">保存并刷新</button></div>
         </dialog>`;
       const $ = selector => shadow.querySelector(selector);
       const dialog = $('dialog');
       const switches = [
         ['appearance', 'modernStyleEnable', '极简卡片', '轻边框、圆角与留白'],
         ['appearance', 'isDarkModeEnable', '暗色模式', '使用原脚本暗色样式'],
-        ['appearance', 'isFaviconEnable', '网站图标', '为缺失图标的结果补充标识'],
+        ['appearance', 'isFaviconEnable', '网站图标', '补充缺失图标（通过第三方图标服务）'],
         ['appearance', 'isCounterEnable', '结果编号', '显示搜索结果序号'],
         ['appearance', 'isRightDisplayEnable', '右侧信息栏', '多列布局仍会自动隐藏'],
         ['features', 'isAdsEnable', '广告过滤', '移除已识别的搜索广告'],
@@ -1545,21 +1580,72 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       const engine = CONST.options.siteName;
       const names = { baidu:'百度', google:'Google', bing:'Bing', duck:'DuckDuckGo', haosou:'360 搜索', baidu_xueshu:'百度学术', google_scholar:'Google 学术' };
       const siteKey = engine === 'google_scholar' ? 'google' : engine === 'baidu_xueshu' ? 'baidu' : engine;
-      $('#engine').textContent = (names[engine] || engine) + ' · 27.20.1 Modern';
+      $('#engine').textContent = (names[engine] || engine) + ' · V1.2 · LuQi UserScripts';
       $('#advanced').href = CONST.openSeetingsUrl || 'https://ac-baidu.tujidu.com/pages/custom/#' + engine;
       function countRules() { $('#count').textContent = $('#rules').value.split(/\r?\n/).filter(x => x.trim()).length + ' 条'; }
+      let toastTimer, toastAction;
+      const toast = $('.toast');
+      const hideToast = () => { clearTimeout(toastTimer); toast.hidden = true; toastAction = null; };
+      this.modernNotify = (message, actionText, action, duration = 8000) => {
+        clearTimeout(toastTimer); $('.message').textContent = message;
+        $('.action').hidden = !action; $('.action').textContent = actionText || '';
+        $('.action').disabled = false; toastAction = action || null; toast.hidden = false;
+        if (duration) toastTimer = setTimeout(hideToast, duration);
+      };
+      $('.dismiss').addEventListener('click', hideToast);
+      $('.action').addEventListener('click', async () => {
+        const action = toastAction; if (!action) return;
+        clearTimeout(toastTimer); $('.action').disabled = true;
+        try { await action(); } catch(e) { this.modernNotify('操作失败，请重试。'); }
+      });
+      function tab(name) {
+        shadow.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed', String(x.dataset.tab===name)));
+        shadow.querySelectorAll('[data-pane]').forEach(x=>x.hidden=x.dataset.pane!==name);
+      }
+      shadow.querySelectorAll('[data-tab]').forEach(x=>x.addEventListener('click',()=>tab(x.dataset.tab)));
+      shadow.querySelectorAll('[data-go]').forEach(x=>x.addEventListener('click',()=>tab(x.dataset.go)));
+      let welcomeChecked = false;
+      const maybeWelcome = total => {
+        if (welcomeChecked || !total) return;
+        welcomeChecked = true;
+        Promise.resolve(GM.getValue('ACModernWelcomeSeen',false)).then(async seen=>{
+          if(seen) return;
+          await GM.setValue('ACModernWelcomeSeen',true);
+          if(!dialog.open && toast.hidden) this.modernNotify('搜索净化已启用。点击这里调整外观与过滤规则。','打开设置',show,12000);
+        }).catch(()=>{});
+      };
+      this.modernStats = (total, blocked) => {
+        maybeWelcome(total);
+        const values = {visible:total-blocked, blocked, totalRules:CONST.blockRuleList.length};
+        for(const [key,value] of Object.entries(values)) if($('#'+key).textContent!==String(value)) $('#'+key).textContent=String(value);
+        const live = blocked ? '已屏蔽 '+blocked : '';
+        if($('.live').textContent!==live) $('.live').textContent=live;
+      };
+      function updateSummary(){
+        $('#layoutSummary').textContent=$('#layout').selectedOptions[0]?.textContent || '当前布局';
+        const active=['isAdsEnable','isRedirectEnable','isBlockEnable','isAutopage'].filter(k=>$('#'+k).checked).length;
+        $('#filterSummary').textContent=active+' / 4 项核心净化功能已开启';
+      }
       function show() {
         if (dialog.open) return;
+        hideToast(); tab('overview');
         for (const [, key] of switches) $('#' + key).checked = !!CONST.curConfig[key];
         $('#layout').value = CONST.curConfig.adsStyleEnable ? String(CONST.curConfig.adsStyleMode || '0') : '0';
         $('#layout').disabled = ['haosou','baidu_xueshu','google_scholar'].includes(engine);
         $('#rules').value = CONST.blockRuleList.join('\n'); countRules();
-        $('.error').textContent = ''; dialog.showModal();
+        $('.error').textContent = ''; updateSummary(); dialog.showModal();
       }
       $('.launcher').addEventListener('click', show);
       $('.close').addEventListener('click', () => dialog.close());
       dialog.addEventListener('click', e => { if (e.target === dialog) { const r = dialog.getBoundingClientRect(); if(e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close(); } });
       $('#rules').addEventListener('input', countRules);
+      shadow.addEventListener('change',updateSummary);
+      $('#copyRules').addEventListener('click', async () => {
+        const btn=$('#copyRules');
+        try { await navigator.clipboard.writeText($('#rules').value); btn.textContent='已复制'; }
+        catch { tab('domains'); $('#rules').focus(); $('#rules').select(); btn.textContent='请按 Ctrl+C 复制'; }
+        setTimeout(()=>btn.textContent='复制规则',2000);
+      });
       $('.save').addEventListener('click', async () => {
         $('.save').disabled = true; $('.error').textContent = '';
         try {
@@ -1583,6 +1669,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       // Browser menu opens the same panel, including its current values.
       host.addEventListener('ac-open', show);
       if (open) show();
+
     }
 
     RedirectHandle() {
@@ -2652,9 +2739,11 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       if (!document.body || !this.curSite.MainType || !this.curSite.BlockType) return;
       document.body.classList.toggle('ac-modern-theme', !!CONST.curConfig.modernStyleEnable && !!CONST.curConfig.enableCSS);
       const enabled = !!CONST.curConfig.isBlockEnable;
+      let total=0, blockedCount=0;
       for (const node of document.querySelectorAll(this.curSite.MainType)) {
         const heading = node.querySelector(this.curSite.BlockType);
         if (!heading || node.querySelector(this.curSite.MainType)) continue;
+        total++;
         if (!node.hasAttribute('data-ac-modern-result')) node.setAttribute('data-ac-modern-result','');
         const host = this.getHost(node);
         let button = node.querySelector('button.ac-modern-block');
@@ -2671,10 +2760,18 @@ button.ac-modern-reveal[hidden]{display:none!important;}
             try {
               const raw = JSON.parse(await GM.getValue('ACBlockRules','[]'));
               const rules = Array.isArray(raw) ? raw.filter(x=>typeof x==='string') : [];
-              if (!rules.includes(domain)) rules.push(domain);
+              const added = !rules.includes(domain);
+              if (added) rules.push(domain);
               await GM.setValue('ACBlockRules',JSON.stringify(rules));
               CONST.blockRuleList = rules; this._updateRegListRule(); this.start();
-            } catch (err) { console.error('[AC Modern] 屏蔽保存失败',err); button.title = '保存失败，请重试'; }
+              PageFunc.modernNotify?.('已屏蔽 '+domain, added?'撤销':null, added?async()=>{
+                const latest=JSON.parse(await GM.getValue('ACBlockRules','[]'));
+                const next=(Array.isArray(latest)?latest:[]).filter(rule=>rule!==domain);
+                await GM.setValue('ACBlockRules',JSON.stringify(next));
+                CONST.blockRuleList=next; this._updateRegListRule(); this.start();
+                PageFunc.modernNotify?.('已撤销 '+domain+' 的屏蔽规则');
+              }:null,10000);
+            } catch (err) { console.error('[AC Modern] 屏蔽保存失败',err); button.title = '保存失败，请重试'; PageFunc.modernNotify?.('屏蔽保存失败，请重试'); }
             finally { button.disabled = false; }
           });
         }
@@ -2684,6 +2781,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
         }
         const matched = enabled && host && this.regListRule.some(fn => fn(host));
         const blocked = matched && this.revealed.get(node) !== host;
+        if (blocked) blockedCount++;
         const mode = blocked ? (CONST.curConfig.isBlockResultDisplay ? 'hidden' : 'collapsed') : '';
         if (mode) {
           if (node.getAttribute('data-ac-modern-blocked') !== mode) node.setAttribute('data-ac-modern-blocked',mode);
@@ -2700,6 +2798,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
           reveal.hidden = false;
         } else if (reveal) reveal.hidden = true;
       }
+      PageFunc.modernStats?.(total, blockedCount);
     }
   }
 
@@ -2857,15 +2956,15 @@ button.ac-modern-reveal[hidden]{display:none!important;}
     /***All***/
     CONST.addIntervalTrigger('all', 'body', () => {
       PageFunc.RedirectHandle()
-      if (CONST.curConfig.isFaviconEnable && typeof (CONST.options.useItem.FaviconType) !== 'undefined') { // 显示favicon图标
+      if (CONST.curConfig.isFaviconEnable && CONST.options.useItem.FaviconType) { // 显示favicon图标
         // 延迟2秒加载，减少可能出现的问题
         PageFunc.addFavicon(document.querySelectorAll(CONST.options.useItem.FaviconType)); // 添加Favicon显示
       } else {
-        document.querySelectorAll(CONST.options.useItem.FaviconType).forEach((one) => {
+        document.querySelectorAll(CONST.options.useItem.FaviconType || '#ac-no-favicon').forEach((one) => {
           one.removeAttribute("ac_faviconstatus");
         })
       }
-      if (CONST.curConfig.isCounterEnable) {
+      if (CONST.curConfig.isCounterEnable && CONST.options.useItem.CounterType) {
         PageFunc.addCounter(document.querySelectorAll(CONST.options.useItem.CounterType)); // 显示计数器
       } else {
         document.querySelectorAll(".AC-CounterT").forEach(one => {
