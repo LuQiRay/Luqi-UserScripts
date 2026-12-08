@@ -3,15 +3,17 @@
 // @name:en  Search Clean
 // @name:zh  搜索净化
 // @name:ja  検索クリーン
-// @description  搜索结果美化、广告过滤、域名屏蔽、链接直达；桌面多列布局、手机自适应单列，内置设置面板与搜索引擎快捷切换。
-// @description:en  Clean search results, ad filtering, domain blocking, direct links and in-page settings. Desktop layouts, responsive mobile cards and quick engine switching.
-// @description:ja  検索結果の整理、広告・ドメインのフィルタリング、リンクの最適化、ページ内設定。
+// @description  搜索结果美化、广告过滤、域名屏蔽、链接直达；桌面多列布局、手机自适应单列，内置设置面板与搜索引擎快捷切换，支持百度百科词条页净化。
+// @description:en  Clean search results, ad filtering, domain blocking, direct links and in-page settings. Desktop layouts, responsive mobile cards, quick engine switching and Baidu Baike article cleanup.
+// @description:ja  検索結果の整理、広告・ドメインのフィルタリング、リンクの最適化、ページ内設定、百度百科の記事ページの整理。
 // @icon       https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/search-clean.png
 // @author     AC
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-end
-// @version  2.2
+// @version  2.4
+// @homepageURL https://github.com/LuQiRay/Luqi-UserScripts
+// @supportURL  https://github.com/LuQiRay/Luqi-UserScripts/issues
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
 // @updateURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
 // @connect    baidu.com
@@ -22,6 +24,7 @@
 // @connect    duckduckgo.com
 // @connect    dogedoge.com
 // @connect    so.com
+// @connect    raw.githubusercontent.com
 // @connect    localhost
 // @connect    90dao.com
 // @connect    *
@@ -31,6 +34,7 @@
 // @match      *://m.baidu.com/*
 // @match      *://ipv6.baidu.com/*
 // @match      *://xueshu.baidu.com/s*
+// @match      *://baike.baidu.com/item/*
 // @match      *://bing.com/*
 // @match      *://www.bing.com/*
 // @match      *://cn.bing.com/*
@@ -388,6 +392,8 @@
 // @grant    GM_addValueChangeListener
 // @grant    unsafeWindow
 // @namespace 1353464539@qq.com
+// @notes      2.4: 新增关于、历史日志与手动检查更新，不新增更新弹窗。
+// @notes      2.3: 百度百科词条页净化，隐藏右侧广告、猜你喜欢及相关搜索。
 // @notes      2.2: AI 搜索保留 ChatGPT，新增豆包、千问、DeepSeek，并提供关键词复制兜底。
 // @notes      2.1: 百度桌面深度净化，隐藏右栏及独立相关搜索，保留其他搜索功能。
 // @notes      1.10: 搜索快捷栏扩展为四分类、24 个入口。
@@ -401,6 +407,8 @@
 // ============================================================================
 // A. LuQi UserScripts · 改版维护记录（非 AC 原版发布）
 // ============================================================================
+// 2026-12-08 · V2.4：设置内置关于、历史更新日志与手动检查更新，不新增更新弹窗。
+// 2026-12-08 · V2.3：百度百科词条页独立净化，保留原生正文、目录及参考资料。
 // 2026-12-08 · V2.2：调整 AI 搜索入口，增加关键词复制功能。
 // 项目名称：搜索净化 / Search Clean
 // 维护者：LuQiRay（陆柒）
@@ -496,6 +504,36 @@
 // ==================== 原版历史归档结束 ====================
 
 ~(async () => {
+  // V2.3: Baidu Baike article cleanup. Independent from search result layout and GM APIs.
+  // The three stable IDs were verified against the user's saved Baike HTML.
+  if (location.hostname === 'baike.baidu.com' && location.pathname.startsWith('/item/')) {
+    const styleId = 'ac-baike-article-clean';
+    const css = `
+#J-lemma-main-wrapper #side #J-union-wrapper,
+#J-lemma-main-wrapper #side [id^="cpro_u"],
+#J-lemma-main-wrapper #side iframe[id^="iframeu"],
+#J-lemma-main-wrapper #J-bottom-recommend-wrapper,
+#J-lemma-main-wrapper #J-related-search,
+#J-lemma-main-wrapper [class^="guessLike_"],
+#J-lemma-main-wrapper [class^="relatedSearch_"] {
+  display: none !important;
+}
+`;
+    const ensureStyle = () => {
+      if (document.getElementById(styleId)) return;
+      const style = document.createElement('style');
+      style.id = styleId;
+      style.textContent = css;
+      (document.head || document.documentElement).appendChild(style);
+    };
+    ensureStyle();
+    // CSS also matches lazy-loaded and replaced ad/recommendation containers.
+    // Reinsert only if the site's head is replaced or the stylesheet is removed.
+    const observer = new MutationObserver(ensureStyle);
+    observer.observe(document.documentElement, {childList: true});
+    if (document.head) observer.observe(document.head, {childList: true});
+    return;
+  }
   Object.defineProperty(console, 'mylog', {
     value: function () {
       if (typeof CONST !== 'undefined' && CONST.curConfig) {
@@ -559,6 +597,152 @@
     if (fn) { try { return fn(options); } catch(e) { queueMicrotask(()=>options.onerror?.(e)); return null; } }
     queueMicrotask(()=>options.onerror?.(new Error('GM 请求接口不可用'))); return null;
   }
+  // V2.4: local release notes. No startup requests or update popups.
+  const AC_RELEASES = [
+  [
+    "2.4",
+    "关于与更新日志",
+    [
+      "设置面板新增「关于」，内置历史版本记录，可展开查看。",
+      "新增手动检查 GitHub 更新、安装更新入口及项目、反馈、许可证链接。",
+      "不新增任何更新弹窗，不自动检查或安装更新。"
+    ]
+  ],
+  [
+    "2.3",
+    "百度百科净化",
+    [
+      "隐藏百科右侧广告、底部猜你喜欢及相关搜索。",
+      "保留词条正文、目录、图册、统计与参考资料。"
+    ]
+  ],
+  [
+    "2.2",
+    "AI 搜索入口调整",
+    [
+      "保留 ChatGPT，新增豆包、千问、DeepSeek；移除 Perplexity、秘塔、纳米 AI。",
+      "新增 AI 关键词复制兜底，保留 24 个快捷入口。"
+    ]
+  ],
+  [
+    "2.1",
+    "百度桌面深度净化",
+    [
+      "隐藏右侧热搜、推广、信息流及独立相关搜索。",
+      "修复宽屏右栏重新显示，保留居中布局和移动端翻页。"
+    ]
+  ],
+  [
+    "1.10",
+    "全场景聚合搜索",
+    [
+      "快捷栏扩展至综合、社区、内容、AI 四类共 24 个入口。",
+      "新增分类切换及滚动面板。"
+    ]
+  ],
+  [
+    "1.9",
+    "搜索快捷切换",
+    [
+      "新增左侧搜索快捷栏，同步当前关键词，移动端折叠；不加入 360 快捷入口。"
+    ]
+  ],
+  [
+    "1.8",
+    "移动端自动翻页",
+    [
+      "新增百度移动端连续加载、重复检测、跨域兜底、追加结果二次净化。"
+    ]
+  ],
+  [
+    "1.7",
+    "百度移动端深度净化",
+    [
+      "修复 /from=…/s 特殊路由；增强竞价广告、推荐、视频和 App 推广过滤。"
+    ]
+  ],
+  [
+    "1.6",
+    "百度移动端专项优化",
+    [
+      "增强广告识别、移动端卡片样式、本地样式兜底及运行诊断。"
+    ]
+  ],
+  [
+    "1.5",
+    "Stay 兼容与布局保护",
+    [
+      "完善匹配规则、PNG 图标、GM API 兼容及百度百科搜索结果布局保护。"
+    ]
+  ],
+  [
+    "1.4",
+    "桌面居中布局",
+    [
+      "优化桌面单列居中，本地 CSS 修复旧版偏移。"
+    ]
+  ],
+  [
+    "1.3",
+    "移动端适配",
+    [
+      "新增移动端独立布局、触屏交互及动态结果识别。"
+    ]
+  ],
+  [
+    "1.2",
+    "本地设置体验",
+    [
+      "重新组织设置分类、页面统计、首次使用引导及撤销屏蔽功能。"
+    ]
+  ],
+  [
+    "1.1",
+    "Modern 改版发布",
+    [
+      "使用独立版本号、GitHub 安装更新地址及 Modern 本地设置界面。"
+    ]
+  ]
+];
+  const AC_VERSION = AC_RELEASES[0][0];
+  const AC_UPDATE_URL = 'https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js';
+  function acCompareVersions(a,b) {
+    const x=a.split('.').map(Number), y=b.split('.').map(Number);
+    for(let i=0;i<Math.max(x.length,y.length);i++){
+      const d=(x[i]||0)-(y[i]||0); if(d) return Math.sign(d);
+    }
+    return 0;
+  }
+  function acReadRemoteVersion(text) {
+    const header=String(text||'').match(/^\uFEFF?\s*\/\/[^\S\r\n]*==UserScript==[^\S\r\n]*\r?\n([\s\S]*?)\r?\n\/\/[^\S\r\n]*==\/UserScript==/);
+    const version=header?.[1].match(/^[^\S\r\n]*\/\/[^\S\r\n]*@version[^\S\r\n]+(\d+(?:\.\d+){0,5})[^\S\r\n]*\r?$/m)?.[1];
+    if(!version || version.split('.').some(x=>!Number.isSafeInteger(Number(x)))) throw new Error('无法识别远程脚本版本');
+    return version;
+  }
+  async function acCheckRelease() {
+    // Only called by the user pressing Check. Never executes downloaded code.
+    const request = typeof GM_xmlhttpRequest === 'function' ? GM_xmlhttpRequest : acGM.xmlHttpRequest?.bind(acGM);
+    if(request) {
+      try {
+        const text=await new Promise((resolve,reject)=>{
+          let handle, done=false;
+          const finish=(err,value)=>{if(done)return;done=true;clearTimeout(timer);err?reject(err):resolve(value);};
+          const timer=setTimeout(()=>{finish(new Error('请求超时'));try{handle?.abort?.();}catch{}},8000);
+          const loaded=r=>{if(r?.status===200)finish(null,r.responseText);else finish(new Error('HTTP '+(r?.status||0)));};
+          const failed=()=>finish(new Error('GitHub 请求失败'));
+          try{handle=request({method:'GET',url:AC_UPDATE_URL,anonymous:true,timeout:7500,onload:loaded,onerror:failed,ontimeout:failed,onabort:failed});if(handle?.then)handle.then(loaded,failed);}catch(e){finish(e);}
+        });
+        return acReadRemoteVersion(text);
+      } catch(e) { /* Stay/browser fetch fallback below. */ }
+    }
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),8000);
+    try {
+      const r=await fetch(AC_UPDATE_URL,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      return acReadRemoteVersion(await r.text());
+    } finally {clearTimeout(timer);}
+  }
   // Mobile code does not require Vue. Desktop fallback watches local reactive state if Vue failed to load.
   const acWatchers = new WeakMap();
   function fallbackReactive(obj) {
@@ -570,7 +754,7 @@
   }
   const { reactive, watch } = typeof Vue !== 'undefined' && Vue?.reactive && Vue?.watch ? Vue : {reactive:fallbackReactive,watch:(obj,cb)=>acWatchers.get(obj)?.add(cb)};
   // Mobile mode is determined once per document; saved desktop layout remains intact.
-  if (/(^|\.)baike\.baidu\.com$/i.test(location.hostname)) return; // Do not modify encyclopedia article pages.
+  if (/(^|\.)baike\.baidu\.com$/i.test(location.hostname)) return; // Other Baike routes are not handled by the search engine module.
   const acMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
     (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform || '')) ||
     location.hostname === 'm.baidu.com' || (/(^|\.)baidu\.com$/i.test(location.hostname) && document.body?.classList.contains('cos-wise')) || matchMedia('(max-width: 700px)').matches;
@@ -1898,6 +2082,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
           .head{display:flex;justify-content:space-between;align-items:flex-start;padding:22px 22px 16px;border-bottom:1px solid var(--line)}.eyebrow{font-size:11px;letter-spacing:.14em;color:var(--muted);font-weight:700}.head h2{font-size:22px;letter-spacing:-.03em;margin:3px 0 2px}.sub{font-size:12px;color:var(--muted)}.close{border:0;background:var(--surface);border-radius:10px;width:34px;height:34px;font-size:22px;line-height:1}.body{padding:16px 22px}.section{margin-bottom:20px}.section:last-child{margin-bottom:0}.section h3{font-size:12px;color:var(--muted);margin:0 0 9px;font-weight:650;letter-spacing:.04em}.group{border:1px solid var(--line);border-radius:14px;overflow:hidden}.setting{padding:11px 13px;display:flex;align-items:center;justify-content:space-between;gap:14px}.setting+.setting{border-top:1px solid var(--line)}.setting strong{font-size:13px;display:block;font-weight:600}.setting small{display:block;color:var(--muted);font-size:11px;margin-top:2px}.switch{appearance:none;flex:none;width:36px;height:21px;margin:0;position:relative;border-radius:20px;background:var(--line);cursor:pointer;transition:background .15s}.switch::before{content:'';position:absolute;width:15px;height:15px;background:white;border-radius:50%;left:3px;top:3px;box-shadow:0 1px 3px #0003;transition:transform .15s}.switch:checked{background:var(--accent)}.switch:checked::before{transform:translateX(15px)}
           select,textarea{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}select{max-width:55%}textarea{display:block;width:100%;resize:vertical;min-height:96px;line-height:1.6;font:12px/1.6 ui-monospace,Consolas,monospace}.hint{color:var(--muted);font-size:11px;margin:7px 0 0}.rulehead{display:flex;align-items:center;justify-content:space-between}.count{font-size:11px;color:var(--muted)}.foot{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:14px 22px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.foot a{color:var(--muted);font-size:12px;text-decoration:none;margin-right:auto}.foot a:hover{text-decoration:underline}.save{background:var(--accent);color:var(--accent-fg);border:0;border-radius:10px;padding:10px 16px;font-weight:650}.error{color:#d34f4f;font-size:12px;width:100%;margin:0}.error:empty{display:none}@media(max-width:500px){:host{right:12px;bottom:14px}.launcher{padding:9px 11px}.head,.body{padding:15px}.foot{padding:12px 15px}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
           .launcher{border-radius:999px;padding:10px 14px;gap:8px;font-size:13px}.launcher .live{display:none;border-left:1px solid var(--line);padding-left:8px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}.launcher .live:not(:empty){display:inline}.head{padding:20px 24px 16px}.head h2{font-size:23px}.head .eyebrow{letter-spacing:.08em}dialog{width:min(520px,calc(100vw - 28px));max-height:min(780px,calc(100dvh - 28px))}.tabs{display:flex;gap:4px;margin:14px 22px 0;padding:4px;background:var(--surface);border-radius:12px}.tab{flex:1;min-width:0;border:0;border-radius:8px;background:transparent;padding:8px 4px;color:var(--muted);font-size:12px;font-weight:600}.tab[aria-pressed="true"]{background:var(--bg);color:var(--fg);box-shadow:0 1px 4px #0001}.pane[hidden]{display:none!important}.body{min-height:0;padding:16px 22px 20px}.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 16px}.metric{border:1px solid var(--line);padding:12px 10px;border-radius:12px}.metric b{display:block;font-size:23px;line-height:1.25;letter-spacing:-.05em;font-variant-numeric:tabular-nums}.metric span{font-size:11px;color:var(--muted)}.intro{color:var(--muted);font-size:12px;margin:0 0 16px}.quick{display:grid;gap:8px}.shortcut{display:flex;text-align:left;align-items:center;justify-content:space-between;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}.shortcut:hover{background:var(--surface)}.shortcut strong{display:block;font-size:13px}.shortcut small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.shortcut i{font-style:normal;color:var(--muted);font-size:17px}.note{font-size:11px;color:var(--muted);margin:13px 0 0}.foot{padding:12px 22px;justify-content:flex-end}.foot .links{margin-right:auto;display:flex;gap:10px;flex-wrap:wrap}.foot a{margin:0;font-size:11px}.secondary{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:9px;padding:9px 12px;font-weight:600;font-size:12px}.toast{position:absolute;right:0;bottom:56px;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(350px,calc(100vw - 32px));padding:12px 14px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow);font-size:12px}.toast[hidden],.toast button[hidden]{display:none!important}.toast .message{overflow-wrap:anywhere}.toast button{border:0;background:var(--surface);border-radius:7px;white-space:nowrap;padding:5px 8px;font-size:12px;color:var(--accent);font-weight:650}.toast .dismiss{color:var(--muted);font-size:16px;padding:3px 7px}.rule-actions{display:flex;justify-content:flex-end;margin-top:8px}.rule-actions button{font-size:11px}.status-label{font-size:11px;color:var(--muted);margin:0 0 8px}.save:disabled{cursor:not-allowed}@media(max-width:500px){.tabs{margin:12px 15px 0}.body{padding:15px}.foot{padding:10px 15px}.head{padding:15px}.metric{padding:10px 7px}.metric b{font-size:20px}.launcher .live{display:none!important}}
+          .about-head{display:grid;gap:4px;margin-bottom:14px}.about-head strong{font-size:17px}.about-head #aboutVersion{font-size:24px;font-weight:700;color:var(--accent)}.about-head small{color:var(--muted);font-size:11px}.about-links a{color:var(--fg);text-decoration:none;font-size:13px}.about-links a:hover{background:var(--surface);color:var(--accent)}.about-links .setting{border-top:1px solid var(--line)}.about-links .setting:first-child{border-top:0}.update-result{padding:0 13px 11px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}.update-result p{margin:0 0 4px}.update-result a{color:var(--accent);font-size:12px}.update-result a[hidden]{display:none!important}#releaseHistory details+details{border-top:1px solid var(--line)}#releaseHistory summary{padding:12px 13px;cursor:pointer;font-size:13px;font-weight:600}#releaseHistory details[open] summary{background:var(--surface)}#releaseHistory ul{margin:9px 14px 13px 30px;padding:0;color:var(--muted);font-size:12px;line-height:1.7}#releaseHistory li+li{margin-top:4px}.foot .save[hidden]{display:none!important}
           :host([data-mobile]){right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 24px)}
           :host([data-mobile]) .launcher{min-height:44px;padding:10px 15px;touch-action:manipulation}
           :host([data-mobile]) .toast{max-width:min(350px,calc(100vw - 24px))}
@@ -1913,12 +2098,26 @@ button.ac-modern-reveal[hidden]{display:none!important;}
         <button class="launcher" type="button" aria-label="搜索净化设置" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/><circle cx="8" cy="6" r="2" fill="var(--bg)"/><circle cx="15" cy="12" r="2" fill="var(--bg)"/></svg>搜索净化<span class="live" aria-hidden="true"></span></button>
         <dialog aria-labelledby="ac-modern-title">
           <div class="head"><div><div class="eyebrow">AC SEARCH / MODERN</div><h2 id="ac-modern-title">搜索净化</h2><div class="sub" id="engine"></div></div><button type="button" class="close" aria-label="关闭">×</button></div>
-          <nav class="tabs" aria-label="设置分类"><button class="tab" type="button" data-tab="overview" aria-pressed="true">概览</button><button class="tab" type="button" data-tab="looks" aria-pressed="false">外观</button><button class="tab" type="button" data-tab="filter" aria-pressed="false">净化</button><button class="tab" type="button" data-tab="domains" aria-pressed="false">规则</button></nav>
+          <nav class="tabs" aria-label="设置分类"><button class="tab" type="button" data-tab="overview" aria-pressed="true">概览</button><button class="tab" type="button" data-tab="looks" aria-pressed="false">外观</button><button class="tab" type="button" data-tab="filter" aria-pressed="false">净化</button><button class="tab" type="button" data-tab="domains" aria-pressed="false">规则</button><button class="tab" type="button" data-tab="about" aria-pressed="false">关于</button></nav>
           <div class="body">
-            <section class="pane" data-pane="overview"><p class="status-label">当前页面 · 已识别结果</p><div class="summary"><div class="metric"><b id="visible">0</b><span>未屏蔽</span></div><div class="metric"><b id="blocked">0</b><span>已屏蔽</span></div><div class="metric"><b id="totalRules">0</b><span>已保存规则</span></div></div><p id="mobileStatus" class="status-label" hidden></p><p class="intro">悬停搜索结果即可屏蔽网站；屏蔽后可从提示中撤销，或在规则页长期管理。</p><div class="quick"><button type="button" class="shortcut" data-go="looks"><span><strong>个性化外观</strong><small id="layoutSummary">调整结果布局与视觉样式</small></span><i>›</i></button><button type="button" class="shortcut" data-go="filter"><span><strong>净化功能</strong><small id="filterSummary">管理广告过滤、链接直达等</small></span><i>›</i></button><button type="button" class="shortcut" data-go="domains"><span><strong>管理屏蔽规则</strong><small>添加、移除或复制域名规则</small></span><i>›</i></button></div><p class="note">统计仅包含本页已识别结果，不含已移除的广告，也不是累计历史。设置变更需保存并刷新。</p></section>
+            <section class="pane" data-pane="overview"><p class="status-label">当前页面 · 已识别结果</p><div class="summary"><div class="metric"><b id="visible">0</b><span>未屏蔽</span></div><div class="metric"><b id="blocked">0</b><span>已屏蔽</span></div><div class="metric"><b id="totalRules">0</b><span>已保存规则</span></div></div><p id="mobileStatus" class="status-label" hidden></p><p class="intro">悬停搜索结果即可屏蔽网站；屏蔽后可从提示中撤销，或在规则页长期管理。</p><div class="quick"><button type="button" class="shortcut" data-go="looks"><span><strong>个性化外观</strong><small id="layoutSummary">调整结果布局与视觉样式</small></span><i>›</i></button><button type="button" class="shortcut" data-go="filter"><span><strong>净化功能</strong><small id="filterSummary">管理广告过滤、链接直达等</small></span><i>›</i></button><button type="button" class="shortcut" data-go="domains"><span><strong>管理屏蔽规则</strong><small>添加、移除或复制域名规则</small></span><i>›</i></button></div><button type="button" class="shortcut" data-go="about" style="width:100%;margin-top:8px"><span><strong>关于与更新日志</strong><small>查看当前版本、历史记录及检查更新</small></span><i>›</i></button><p class="note">统计仅包含本页已识别结果，不含已移除的广告，也不是累计历史。设置变更需保存并刷新。</p></section>
             <section class="pane" data-pane="looks" hidden><h3 class="status-label">外观设置 · 布局按站点保存</h3><div class="group" id="appearance"><label class="setting"><span><strong>结果布局</strong><small>单列居中：结果对齐屏幕中心，宽度自适应</small></span><select id="layout"><option value="0">原生布局</option><option value="1">单列靠左</option><option value="2">单列居中（推荐）</option><option value="3">双列居中</option><option value="4">三列居中</option><option value="5">四列居中</option></select></label></div></section>
             <section class="pane" data-pane="filter" hidden><h3 class="status-label">净化功能 · 全局设置</h3><div class="group" id="features"></div></section>
             <section class="pane" data-pane="domains" hidden><div class="rulehead"><h3 class="status-label">屏蔽规则 · 全局共享</h3><span class="count" id="count"></span></div><textarea id="rules" aria-label="屏蔽域名，每行一条" spellcheck="false" placeholder="example.com\n*.example.net"></textarea><p class="hint">每行一条；域名匹配自身与子域名，支持 * 通配符，保留已有正则规则。删除对应行并保存即可解除屏蔽。</p><div class="rule-actions"><button class="secondary" id="copyRules" type="button">复制规则</button></div></section>
+            <section class="pane" data-pane="about" hidden>
+              <div class="about-head"><strong>搜索净化 · Search Clean</strong><span id="aboutVersion"></span><small>原作者 AC · 维护者 LuQiRay（陆柒） · GPL-3.0-only</small></div>
+              <div class="group about-links">
+                <div class="setting"><span><strong>手动检查更新</strong><small>仅点击时连接 GitHub，不自动安装</small></span><button class="secondary" id="checkRelease" type="button">检查更新</button></div>
+                <div class="update-result"><p id="releaseStatus" role="status" aria-live="polite">尚未检查更新</p><a id="releaseInstall" hidden href="https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js" target="_blank" rel="noopener noreferrer">打开新版安装地址 ↗</a></div>
+                <a class="setting" href="https://github.com/LuQiRay/Luqi-UserScripts" target="_blank" rel="noopener noreferrer">GitHub 项目主页 <span>↗</span></a>
+                <a class="setting" href="https://github.com/LuQiRay/Luqi-UserScripts/releases" target="_blank" rel="noopener noreferrer">发行版本 Releases <span>↗</span></a>
+                <a class="setting" href="https://github.com/LuQiRay/Luqi-UserScripts/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">在线更新日志 <span>↗</span></a>
+                <a class="setting" href="https://github.com/LuQiRay/Luqi-UserScripts/issues" target="_blank" rel="noopener noreferrer">问题反馈 <span>↗</span></a>
+                <a class="setting" href="https://github.com/LuQiRay/Luqi-UserScripts/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">开源许可证 <span>↗</span></a>
+              </div>
+              <h3 class="status-label" style="margin-top:18px">历史更新日志 · 本地内置</h3><div id="releaseHistory" class="group"></div>
+              <p class="note">改版版本记录（非 AC 原版版本号）。不自动显示更新提示；更新由脚本管理器或用户确认。</p>
+            </section>
           </div>
           <div class="foot"><p class="error" role="alert"></p><div class="links"><a href="https://github.com/LuQiRay/Luqi-UserScripts" target="_blank" rel="noopener noreferrer">项目主页 ↗</a><a id="advanced" target="_blank" rel="noopener noreferrer">原版高级设置 ↗</a></div><button class="save" type="button">保存并刷新</button></div>
         </dialog>`;
@@ -1953,7 +2152,24 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       if (acMobile) $('.intro').textContent='点击结果下方的屏蔽按钮即可屏蔽网站；屏蔽后可撤销，或在规则页管理。';
       const names = { baidu:'百度', google:'Google', bing:'Bing', duck:'DuckDuckGo', haosou:'360 搜索', baidu_xueshu:'百度学术', google_scholar:'Google 学术' };
       const siteKey = engine === 'google_scholar' ? 'google' : engine === 'baidu_xueshu' ? 'baidu' : engine;
-      $('#engine').textContent = (names[engine] || engine) + ' · V2.2 · LuQi UserScripts' + (acMobile && acMobileEngines.includes(engine) ? ' · 移动端' : '');
+      $('#engine').textContent = (names[engine] || engine) + ' · V' + AC_VERSION + ' · LuQi UserScripts' + (acMobile && acMobileEngines.includes(engine) ? ' · 移动端' : '');
+      $('#aboutVersion').textContent='V'+AC_VERSION;
+      for(const [version,title,items] of AC_RELEASES){
+        const detail=document.createElement('details');detail.open=version===AC_VERSION;
+        const summary=document.createElement('summary');summary.textContent='V'+version+' — '+title;
+        const list=document.createElement('ul');for(const item of items){const li=document.createElement('li');li.textContent=item;list.append(li);}
+        detail.append(summary,list);$('#releaseHistory').append(detail);
+      }
+      $('#checkRelease').addEventListener('click',async()=>{
+        const button=$('#checkRelease'), status=$('#releaseStatus'), install=$('#releaseInstall');
+        if(button.disabled)return;button.disabled=true;install.hidden=true;status.textContent='正在检查 GitHub main 分支…';
+        try{
+          const remote=await acCheckRelease(), cmp=acCompareVersions(remote,AC_VERSION);
+          status.textContent=cmp>0?'发现新版 V'+remote+'，当前 V'+AC_VERSION+'。请通过脚本管理器确认更新。':cmp===0?'当前已是最新版本 V'+AC_VERSION+'。':'本地 V'+AC_VERSION+' 高于 GitHub main 的 V'+remote+'，无需降级。';
+          install.hidden=cmp<=0;
+        }catch(e){status.textContent='检查失败：GitHub 不可达或版本格式异常。可稍后重试，或打开项目主页查看。';}
+        finally{button.disabled=false;}
+      });
       $('#advanced').href = CONST.openSeetingsUrl || 'https://ac-baidu.tujidu.com/pages/custom/#' + engine;
       function countRules() { $('#count').textContent = $('#rules').value.split(/\r?\n/).filter(x => x.trim()).length + ' 条'; }
       let toastTimer, toastAction;
@@ -1974,6 +2190,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       function tab(name) {
         shadow.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed', String(x.dataset.tab===name)));
         shadow.querySelectorAll('[data-pane]').forEach(x=>x.hidden=x.dataset.pane!==name);
+        $('.save').hidden=name==='about';
       }
       shadow.querySelectorAll('[data-tab]').forEach(x=>x.addEventListener('click',()=>tab(x.dataset.tab)));
       shadow.querySelectorAll('[data-go]').forEach(x=>x.addEventListener('click',()=>tab(x.dataset.go)));
