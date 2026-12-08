@@ -3,15 +3,15 @@
 // @name:en  Search Clean
 // @name:zh  搜索净化
 // @name:ja  検索クリーン
-// @description  让搜索更清爽：极简卡片、多列布局、广告过滤、域名屏蔽、链接直达、自动翻页。页面内设置，一键撤销屏蔽，适配手机搜索页面。
-// @description:en  Cleaner search results, ad filtering, domain blocking, direct links, layouts, auto paging and in-page settings.
-// @description:ja  検索結果の整理、広告・ドメインのフィルタリング、レイアウト変更、ページ内設定。
-// @icon  data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzI1NjNlYiIvPjxjaXJjbGUgY3g9IjI3IiBjeT0iMjciIHI9IjEzIiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjQiLz48cGF0aCBkPSJtMzcgMzcgMTMgMTNNNDQgMTJ2MTJtLTYtNmgxMiIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=
+// @description  搜索结果美化、广告过滤、域名屏蔽、链接直达；桌面多列布局、手机自适应单列，内置设置面板。
+// @description:en  Clean search results, ad filtering, domain blocking, direct links and in-page settings. Desktop layouts and responsive mobile cards.
+// @description:ja  検索結果の整理、広告・ドメインのフィルタリング、リンクの最適化、ページ内設定。
+// @icon       https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/search-clean.png
 // @author     AC
 // @license    GPL-3.0-only
 // @create     2015-11-25
-// @run-at     document-start
-// @version  1.4
+// @run-at     document-end
+// @version  1.5
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
 // @updateURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
 // @connect    baidu.com
@@ -25,32 +25,327 @@
 // @connect    localhost
 // @connect    90dao.com
 // @connect    *
-// @include    *://ipv6.baidu.com/*
-// @include    *://www.baidu.com/*
-// @include    *://www1.baidu.com/*
-// @include    *://m.baidu.com/*
-// @include    *://xueshu.baidu.com/s*
-// @include    *://www.so.com/s?*
-// @include    *://*.bing.com/*
-// @include    *://encrypted.google.*/search*
-// @include    *://*.google*/search*
-// @include    *://google.com/search*
-// @include    *://google.com.hk/search*
-// @include    *://google.com.sg/search*
-// @include    *://bing.com/search*
-// @include    *://scholar.google.com/scholar*
-// @include    *://*.google*/webhp*
-// @include    *://*duckduckgo.com/*
-// @include    *://*.dogedoge.com/*
-// @include    *://*.90dao.com/*
-// @include    *://*.tujidu.com/*
-// @include    *://localhost*/*
-// @exclude    *://*.google*/sorry*
-// @exclude    https://zhidao.baidu.com/*
-// @exclude    https://*.zhidao.baidu.com/*
+// @match      *://baidu.com/*
+// @match      *://www.baidu.com/*
+// @match      *://www1.baidu.com/*
+// @match      *://m.baidu.com/*
+// @match      *://ipv6.baidu.com/*
+// @match      *://xueshu.baidu.com/s*
+// @match      *://bing.com/*
+// @match      *://www.bing.com/*
+// @match      *://cn.bing.com/*
+// @match      *://duckduckgo.com/*
+// @match      *://www.duckduckgo.com/*
+// @match      *://html.duckduckgo.com/*
+// @match      *://google.com/search*
+// @match      *://google.com/webhp*
+// @match      *://www.google.com/search*
+// @match      *://www.google.com/webhp*
+// @match      *://google.com.hk/search*
+// @match      *://google.com.hk/webhp*
+// @match      *://www.google.com.hk/search*
+// @match      *://www.google.com.hk/webhp*
+// @match      *://google.com.sg/search*
+// @match      *://google.com.sg/webhp*
+// @match      *://www.google.com.sg/search*
+// @match      *://www.google.com.sg/webhp*
+// @match      *://google.co.jp/search*
+// @match      *://google.co.jp/webhp*
+// @match      *://www.google.co.jp/search*
+// @match      *://www.google.co.jp/webhp*
+// @match      *://google.co.uk/search*
+// @match      *://google.co.uk/webhp*
+// @match      *://www.google.co.uk/search*
+// @match      *://www.google.co.uk/webhp*
+// @match      *://google.com.tw/search*
+// @match      *://google.com.tw/webhp*
+// @match      *://www.google.com.tw/search*
+// @match      *://www.google.com.tw/webhp*
+// @match      *://*.bing.com/*
+// @match      *://www.so.com/s*
+// @match      *://*.duckduckgo.com/*
+// @match      *://scholar.google.com/scholar*
+// @match      *://*.google.com/search*
+// @match      *://*.google.com/webhp*
+// @match      *://*.google.com.hk/search*
+// @match      *://*.google.com.hk/webhp*
+// @match      *://*.google.com.sg/search*
+// @match      *://*.google.com.sg/webhp*
+// @match      *://*.google.co.jp/search*
+// @match      *://*.google.co.jp/webhp*
+// @match      *://*.google.co.uk/search*
+// @match      *://*.google.co.uk/webhp*
+// @match      *://*.google.com.tw/search*
+// @match      *://*.google.com.tw/webhp*
+// @match      *://*.google.com.au/search*
+// @match      *://*.google.com.au/webhp*
+// @match      *://*.google.ca/search*
+// @match      *://*.google.ca/webhp*
+// @match      *://*.google.de/search*
+// @match      *://*.google.de/webhp*
+// @match      *://*.google.fr/search*
+// @match      *://*.google.fr/webhp*
+// @match      *://*.google.co.kr/search*
+// @match      *://*.google.co.kr/webhp*
+// @match      *://*.google.co.in/search*
+// @match      *://*.google.co.in/webhp*
+// @match      *://*.google.co.nz/search*
+// @match      *://*.google.co.nz/webhp*
+// @match      *://*.google.com.my/search*
+// @match      *://*.google.com.my/webhp*
+// @match      *://*.google.co.id/search*
+// @match      *://*.google.co.id/webhp*
+// @match      *://*.google.co.th/search*
+// @match      *://*.google.co.th/webhp*
+// @match      *://*.google.com.vn/search*
+// @match      *://*.google.com.vn/webhp*
+// @match      *://*.google.com.ph/search*
+// @match      *://*.google.com.ph/webhp*
+// @match      *://*.google.com.br/search*
+// @match      *://*.google.com.br/webhp*
+// @match      *://*.google.com.mx/search*
+// @match      *://*.google.com.mx/webhp*
+// @match      *://*.google.es/search*
+// @match      *://*.google.es/webhp*
+// @match      *://*.google.it/search*
+// @match      *://*.google.it/webhp*
+// @match      *://*.google.nl/search*
+// @match      *://*.google.nl/webhp*
+// @match      *://*.google.ch/search*
+// @match      *://*.google.ch/webhp*
+// @match      *://*.google.at/search*
+// @match      *://*.google.at/webhp*
+// @match      *://*.google.se/search*
+// @match      *://*.google.se/webhp*
+// @match      *://*.google.no/search*
+// @match      *://*.google.no/webhp*
+// @match      *://*.google.dk/search*
+// @match      *://*.google.dk/webhp*
+// @match      *://*.google.fi/search*
+// @match      *://*.google.fi/webhp*
+// @match      *://*.google.pl/search*
+// @match      *://*.google.pl/webhp*
+// @match      *://*.google.pt/search*
+// @match      *://*.google.pt/webhp*
+// @match      *://*.google.ie/search*
+// @match      *://*.google.ie/webhp*
+// @match      *://*.google.be/search*
+// @match      *://*.google.be/webhp*
+// @match      *://*.google.cz/search*
+// @match      *://*.google.cz/webhp*
+// @match      *://*.google.gr/search*
+// @match      *://*.google.gr/webhp*
+// @match      *://*.google.com.tr/search*
+// @match      *://*.google.com.tr/webhp*
+// @match      *://*.google.co.za/search*
+// @match      *://*.google.co.za/webhp*
+// @match      *://*.google.ae/search*
+// @match      *://*.google.ae/webhp*
+// @match      *://*.google.sa/search*
+// @match      *://*.google.sa/webhp*
+// @match      *://*.google.co.il/search*
+// @match      *://*.google.co.il/webhp*
+// @match      *://*.google.com.ar/search*
+// @match      *://*.google.com.ar/webhp*
+// @match      *://*.google.cl/search*
+// @match      *://*.google.cl/webhp*
+// @match      *://*.google.com.co/search*
+// @match      *://*.google.com.co/webhp*
+// @match      *://*.google.com.pe/search*
+// @match      *://*.google.com.pe/webhp*
+// @match      *://*.google.com.pk/search*
+// @match      *://*.google.com.pk/webhp*
+// @match      *://*.google.com.bd/search*
+// @match      *://*.google.com.bd/webhp*
+// @match      *://*.google.com.ua/search*
+// @match      *://*.google.com.ua/webhp*
+// @match      *://*.google.ro/search*
+// @match      *://*.google.ro/webhp*
+// @match      *://*.google.hu/search*
+// @match      *://*.google.hu/webhp*
+// @match      *://*.google.sk/search*
+// @match      *://*.google.sk/webhp*
+// @match      *://*.google.ru/search*
+// @match      *://*.google.ru/webhp*
+// @match      *://*.google.com.eg/search*
+// @match      *://*.google.com.eg/webhp*
+// @match      *://*.google.com.ng/search*
+// @match      *://*.google.com.ng/webhp*
+// @match      *://*.google.com.cn/search*
+// @match      *://*.google.com.cn/webhp*
+// @match      *://*.google.cn/search*
+// @match      *://*.google.cn/webhp*
+// @match      *://*.google.is/search*
+// @match      *://*.google.is/webhp*
+// @match      *://*.google.lt/search*
+// @match      *://*.google.lt/webhp*
+// @match      *://*.google.lv/search*
+// @match      *://*.google.lv/webhp*
+// @match      *://*.google.ee/search*
+// @match      *://*.google.ee/webhp*
+// @match      *://*.google.hr/search*
+// @match      *://*.google.hr/webhp*
+// @match      *://*.google.si/search*
+// @match      *://*.google.si/webhp*
+// @match      *://*.google.rs/search*
+// @match      *://*.google.rs/webhp*
+// @match      *://*.google.bg/search*
+// @match      *://*.google.bg/webhp*
+// @match      *://*.google.co.ke/search*
+// @match      *://*.google.co.ke/webhp*
+// @match      *://*.google.co.ug/search*
+// @match      *://*.google.co.ug/webhp*
+// @match      *://*.google.com.gh/search*
+// @match      *://*.google.com.gh/webhp*
+// @match      *://*.google.com.et/search*
+// @match      *://*.google.com.et/webhp*
+// @match      *://*.google.co.tz/search*
+// @match      *://*.google.co.tz/webhp*
+// @match      *://*.google.com.np/search*
+// @match      *://*.google.com.np/webhp*
+// @match      *://*.google.lk/search*
+// @match      *://*.google.lk/webhp*
+// @match      *://*.google.com.mm/search*
+// @match      *://*.google.com.mm/webhp*
+// @match      *://*.google.com.kh/search*
+// @match      *://*.google.com.kh/webhp*
+// @match      *://*.google.la/search*
+// @match      *://*.google.la/webhp*
+// @match      *://*.google.com.bn/search*
+// @match      *://*.google.com.bn/webhp*
+// @match      *://*.google.com.qa/search*
+// @match      *://*.google.com.qa/webhp*
+// @match      *://*.google.com.kw/search*
+// @match      *://*.google.com.kw/webhp*
+// @match      *://*.google.com.om/search*
+// @match      *://*.google.com.om/webhp*
+// @match      *://*.google.com.bh/search*
+// @match      *://*.google.com.bh/webhp*
+// @match      *://*.google.jo/search*
+// @match      *://*.google.jo/webhp*
+// @match      *://*.google.com.lb/search*
+// @match      *://*.google.com.lb/webhp*
+// @match      *://*.google.ma/search*
+// @match      *://*.google.ma/webhp*
+// @match      *://*.google.tn/search*
+// @match      *://*.google.tn/webhp*
+// @match      *://*.google.dz/search*
+// @match      *://*.google.dz/webhp*
+// @match      *://*.google.com.ec/search*
+// @match      *://*.google.com.ec/webhp*
+// @match      *://*.google.com.uy/search*
+// @match      *://*.google.com.uy/webhp*
+// @match      *://*.google.com.py/search*
+// @match      *://*.google.com.py/webhp*
+// @match      *://*.google.com.bo/search*
+// @match      *://*.google.com.bo/webhp*
+// @match      *://*.google.co.ve/search*
+// @match      *://*.google.co.ve/webhp*
+// @match      *://*.google.com.gt/search*
+// @match      *://*.google.com.gt/webhp*
+// @match      *://*.google.com.sv/search*
+// @match      *://*.google.com.sv/webhp*
+// @match      *://*.google.hn/search*
+// @match      *://*.google.hn/webhp*
+// @match      *://*.google.com.ni/search*
+// @match      *://*.google.com.ni/webhp*
+// @match      *://*.google.co.cr/search*
+// @match      *://*.google.co.cr/webhp*
+// @match      *://*.google.com.pa/search*
+// @match      *://*.google.com.pa/webhp*
+// @match      *://*.google.com.do/search*
+// @match      *://*.google.com.do/webhp*
+// @match      *://*.google.com.pr/search*
+// @match      *://*.google.com.pr/webhp*
+// @match      *://*.google.com.jm/search*
+// @match      *://*.google.com.jm/webhp*
+// @match      *://*.google.tt/search*
+// @match      *://*.google.tt/webhp*
+// @match      *://*.google.com.cu/search*
+// @match      *://*.google.com.cu/webhp*
+// @match      *://*.google.com.ag/search*
+// @match      *://*.google.com.ag/webhp*
+// @match      *://*.google.com.ai/search*
+// @match      *://*.google.com.ai/webhp*
+// @match      *://*.google.as/search*
+// @match      *://*.google.as/webhp*
+// @match      *://*.google.com.bz/search*
+// @match      *://*.google.com.bz/webhp*
+// @match      *://*.google.com.fj/search*
+// @match      *://*.google.com.fj/webhp*
+// @match      *://*.google.com.pg/search*
+// @match      *://*.google.com.pg/webhp*
+// @match      *://*.google.com.sb/search*
+// @match      *://*.google.com.sb/webhp*
+// @match      *://*.google.to/search*
+// @match      *://*.google.to/webhp*
+// @match      *://*.google.ws/search*
+// @match      *://*.google.ws/webhp*
+// @match      *://*.google.com.af/search*
+// @match      *://*.google.com.af/webhp*
+// @match      *://*.google.am/search*
+// @match      *://*.google.am/webhp*
+// @match      *://*.google.az/search*
+// @match      *://*.google.az/webhp*
+// @match      *://*.google.ge/search*
+// @match      *://*.google.ge/webhp*
+// @match      *://*.google.kg/search*
+// @match      *://*.google.kg/webhp*
+// @match      *://*.google.kz/search*
+// @match      *://*.google.kz/webhp*
+// @match      *://*.google.tj/search*
+// @match      *://*.google.tj/webhp*
+// @match      *://*.google.tm/search*
+// @match      *://*.google.tm/webhp*
+// @match      *://*.google.co.uz/search*
+// @match      *://*.google.co.uz/webhp*
+// @match      *://*.google.mn/search*
+// @match      *://*.google.mn/webhp*
+// @match      *://*.google.bt/search*
+// @match      *://*.google.bt/webhp*
+// @match      *://*.google.com.mv/search*
+// @match      *://*.google.com.mv/webhp*
+// @match      *://*.google.com.mt/search*
+// @match      *://*.google.com.mt/webhp*
+// @match      *://*.google.lu/search*
+// @match      *://*.google.lu/webhp*
+// @match      *://*.google.li/search*
+// @match      *://*.google.li/webhp*
+// @match      *://*.google.ad/search*
+// @match      *://*.google.ad/webhp*
+// @match      *://*.google.mc/search*
+// @match      *://*.google.mc/webhp*
+// @match      *://*.google.sm/search*
+// @match      *://*.google.sm/webhp*
+// @match      *://*.google.com.cy/search*
+// @match      *://*.google.com.cy/webhp*
+// @match      *://*.google.me/search*
+// @match      *://*.google.me/webhp*
+// @match      *://*.google.ba/search*
+// @match      *://*.google.ba/webhp*
+// @match      *://*.google.mk/search*
+// @match      *://*.google.mk/webhp*
+// @match      *://*.google.al/search*
+// @match      *://*.google.al/webhp*
+// @match      *://*.google.md/search*
+// @match      *://*.google.md/webhp*
+// @match      *://*.google.by/search*
+// @match      *://*.google.by/webhp*
+// @match      *://*.google.com.gi/search*
+// @match      *://*.google.com.gi/webhp*
+// @match      *://*.google.gg/search*
+// @match      *://*.google.gg/webhp*
+// @match      *://*.google.je/search*
+// @match      *://*.google.je/webhp*
+// @match      *://*.google.im/search*
+// @match      *://*.google.im/webhp*
+// @match      *://ac-baidu.90dao.com/*
+// @match      *://ac-baidu.tujidu.com/*
+// @match      *://ibaidu.tujidu.com/*
+// @match      *://localhost/*
 // @exclude    https://www.baidu.com/img/*
-// @exclude    https://lens.google.com/*
 // @supportURL  https://github.com/LuQiRay/Luqi-UserScripts/issues
+// @homepage     https://github.com/LuQiRay/Luqi-UserScripts
 // @homepageURL  https://github.com/LuQiRay/Luqi-UserScripts
 // @copyright  2015-2026, AC
 // @lastmodified  2026-12-08
@@ -93,9 +388,7 @@
 // @grant    GM_addValueChangeListener
 // @grant    unsafeWindow
 // @namespace 1353464539@qq.com
-// @note    1.4: 桌面单列真正居中，本地响应式布局兜底，不影响移动端。
-// @note    1.3: 移动端单列适配、触屏设置、移动结果识别与动态更新。
-// @note    1.2: 安装信息、分类设置、页面统计、首次引导与撤销屏蔽。
+// @notes      1.5: Stay 匹配规则、PNG 图标、GM API 兼容及百度百科布局保护。
 // ==/UserScript==
 
 // ============================================================================
@@ -108,6 +401,7 @@
 //                     将原版说明与历史日志独立归档于下方。基于 V1.1 修改。
 // 2026-12-08 · V1.3：增加移动端独立适配、触屏交互和动态结果识别；移动端保留原生翻页。
 // 2026-12-08 · V1.4：修复桌面单列居中；本地 CSS 覆盖旧版左偏移，宽屏侧栏按空间显示。
+// 2026-12-08 · V1.5：标准 match、PNG 图标、精简介绍、Stay GM API 兼容；百度百科等富结果布局保护。
 // V1.1：Modern 改版的 GitHub 发布版本，使用独立版本号和更新地址。
 // 改版仓库：https://github.com/LuQiRay/Luqi-UserScripts
 // 说明：以下 B/C 区仅为历史注释，不是生效的 UserScript 元数据。
@@ -212,8 +506,60 @@
     },
   })
 
-  const { reactive, watch } = Vue;
+  // V1.5: optional manager APIs. Never let a missing optional API abort startup.
+  const acPageWindow = typeof unsafeWindow !== 'undefined' && unsafeWindow ? unsafeWindow : window;
+  const acGM = typeof GM !== 'undefined' && GM ? GM : {};
+  const acStorage = {
+    async getValue(key, fallback) {
+      let value;
+      if (typeof acGM.getValue === 'function') value = await acGM.getValue(key, fallback);
+      else if (typeof GM_getValue === 'function') value = await GM_getValue(key, fallback);
+      else return fallback;
+      return value === undefined ? fallback : value;
+    },
+    async setValue(key, value) {
+      if (typeof acGM.setValue === 'function') return await acGM.setValue(key, value);
+      if (typeof GM_setValue === 'function') return await GM_setValue(key, value);
+      throw new Error('脚本管理器未提供存储权限，无法保存设置');
+    }
+  };
+  function acListen(...args) {
+    try {
+      const fn = typeof GM_addValueChangeListener === 'function' ? GM_addValueChangeListener : acGM.addValueChangeListener?.bind(acGM);
+      if (fn) Promise.resolve(fn(...args)).catch(()=>{});
+    } catch(e) { console.debug('[搜索净化] 跨标签同步不可用',e); }
+  }
+  function acMenu(...args) {
+    try {
+      const fn = typeof GM_registerMenuCommand === 'function' ? GM_registerMenuCommand : acGM.registerMenuCommand?.bind(acGM);
+      if (fn) Promise.resolve(fn(...args)).catch(()=>{});
+    } catch(e) { console.debug('[搜索净化] 扩展菜单不可用',e); }
+  }
+  async function acResourceText(name) {
+    if (typeof GM_getResourceText === 'function') return await GM_getResourceText(name);
+    if (typeof acGM.getResourceText === 'function') return await acGM.getResourceText(name);
+    const getURL = typeof GM_getResourceURL === 'function' ? GM_getResourceURL : acGM.getResourceUrl?.bind(acGM);
+    if (!getURL) return '';
+    const url=await getURL(name); if (!url) return '';
+    const response=await fetch(url); return response.ok ? await response.text() : '';
+  }
+  function acRequest(options) {
+    const fn = typeof GM_xmlhttpRequest === 'function' ? GM_xmlhttpRequest : acGM.xmlHttpRequest?.bind(acGM);
+    if (fn) { try { return fn(options); } catch(e) { queueMicrotask(()=>options.onerror?.(e)); return null; } }
+    queueMicrotask(()=>options.onerror?.(new Error('GM 请求接口不可用'))); return null;
+  }
+  // Mobile code does not require Vue. Desktop fallback watches local reactive state if Vue failed to load.
+  const acWatchers = new WeakMap();
+  function fallbackReactive(obj) {
+    const callbacks = new Set(), seen = new WeakMap(); let pending=false;
+    const changed=()=>{if(pending)return;pending=true;queueMicrotask(()=>{pending=false;for(const cb of callbacks)Promise.resolve().then(cb).catch(console.warn);});};
+    function wrap(x){if(!x || typeof x!=='object')return x;if(seen.has(x))return seen.get(x);
+      const p=new Proxy(x,{get(t,k,r){return wrap(Reflect.get(t,k,r));},set(t,k,v,r){const old=t[k];const ok=Reflect.set(t,k,v,r);if(ok && old!==v)changed();return ok;},deleteProperty(t,k){const had=Object.hasOwn(t,k);const ok=Reflect.deleteProperty(t,k);if(had && ok)changed();return ok;}});seen.set(x,p);return p;}
+    const proxy=wrap(obj);acWatchers.set(proxy,callbacks);return proxy;
+  }
+  const { reactive, watch } = typeof Vue !== 'undefined' && Vue?.reactive && Vue?.watch ? Vue : {reactive:fallbackReactive,watch:(obj,cb)=>acWatchers.get(obj)?.add(cb)};
   // Mobile mode is determined once per document; saved desktop layout remains intact.
+  if (/(^|\.)baike\.baidu\.com$/i.test(location.hostname)) return; // Do not modify encyclopedia article pages.
   const acMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
     (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform || '')) ||
     location.hostname === 'm.baidu.com' || matchMedia('(max-width: 700px)').matches;
@@ -366,7 +712,7 @@
       async get(url) {
         return new Promise((resolve, reject) => {
           const timeout = 10000
-          GM_xmlhttpRequest({
+          acRequest({
             url,
             fetch: true,
             method: 'GET',
@@ -382,7 +728,7 @@
       },
       async post(url, data) {
         return new Promise((resolve, reject) => {
-          GM_xmlhttpRequest({
+          acRequest({
             url,
             data,
             method: 'POST',
@@ -576,13 +922,13 @@
   })()
   const setHostBind = () => {
     // 避免多个脚本，重复执行
-    if (unsafeWindow.isACBaiduInit) {
+    if (acPageWindow.isACBaiduInit) {
       throw new Error('已经有脚本在运行了，疑似重复安装')
     } else {
-      unsafeWindow.isACBaiduInit = true
+      acPageWindow.isACBaiduInit = true
     }
-    GM_addValueChangeListener('ACBlockRules', (key, oldVal, newVal = '[]', remote) => {
-      if (unsafeWindow.webInterface) { unsafeWindow.webInterface.update(); return; }
+    acListen('ACBlockRules', (key, oldVal, newVal = '[]', remote) => {
+      if (acPageWindow.webInterface) { acPageWindow.webInterface.update(); return; }
       try {
         const rules = JSON.parse(newVal);
         if (Array.isArray(rules) && typeof PageBlockFunc !== 'undefined') {
@@ -593,37 +939,37 @@
       } catch(e) { console.warn('[AC Modern] 规则同步失败', e); }
     })
     if (location.host.includes('tujidu.com') || location.host.includes('90dao.com') || location.host.includes('localhost')) {
-      unsafeWindow.AC_GM_Interface = {
+      acPageWindow.AC_GM_Interface = {
         async get(key, dataStr) {
           if (key.includes('op_')) {
             const trueKey = trueKeyFix(key)
-            const config = JSON.parse(await GM.getValue('ACConfig', '{}'))
+            const config = JSON.parse(await acStorage.getValue('ACConfig', '{}'))
             let res = config[trueKey] || JSON.parse(dataStr)
             if (key.includes('common')) {
-              res.version = GM_info.script.version
+              res.version = '1.5'
             }
             return res
           } else {
-            return JSON.parse(await GM.getValue(key, dataStr))
+            return JSON.parse(await acStorage.getValue(key, dataStr))
           }
         },
         async save(key, dataObj) {
           if (key.includes('op_')) {
             const trueKey = trueKeyFix(key)
-            const config = JSON.parse(await GM.getValue('ACConfig', '{}'))
+            const config = JSON.parse(await acStorage.getValue('ACConfig', '{}'))
             config[trueKey] = dataObj
-            GM.setValue('ACConfig', JSON.stringify(config))
-            GM.setValue('SyncConfig', JSON.stringify({ refreshUrl: true })) // 触发到Sync上，通过Sync通信
+            acStorage.setValue('ACConfig', JSON.stringify(config))
+            acStorage.setValue('SyncConfig', JSON.stringify({ refreshUrl: true })) // 触发到Sync上，通过Sync通信
           } else {
             console.log('设置save函数')
-            GM.setValue(key, JSON.stringify(dataObj)) // 需要是string了
+            acStorage.setValue(key, JSON.stringify(dataObj)) // 需要是string了
           }
         },
         async change(key, dataObj) {
           const trueKey = trueKeyFix(key)
-          const Sync = JSON.parse(await GM.getValue('ACConfig', '{}'))
+          const Sync = JSON.parse(await acStorage.getValue('ACConfig', '{}'))
           Sync[trueKey] = dataObj
-          GM.setValue('SyncConfig', JSON.stringify(Sync)) // 触发到Sync上，通过Sync通信
+          acStorage.setValue('SyncConfig', JSON.stringify(Sync)) // 触发到Sync上，通过Sync通信
         },
       }
 
@@ -632,7 +978,7 @@
       }
 
       if (location.host.includes('localhost')) {
-        unsafeWindow.isDevMode = true
+        acPageWindow.isDevMode = true
       }
 
       throw new Error('90dao不需要执行其他函数，抛出异常表示结束')
@@ -642,7 +988,8 @@
   try {
     setHostBind()
   } catch (e) {
-    // 不再执行后续函数，停在这里了
+    // Duplicate instance or legacy configuration bridge.
+    console.debug('[搜索净化] 初始化终止:', e?.message || e);
     return;
   }
 
@@ -700,7 +1047,7 @@
 
       return {
         SiteTypeID: 1,
-        MainType: "#content_left>.c-container",
+        MainType: "#content_left > .c-container, #content_left > #double > .c-container",
         Stype_Normal: "h3.t>a, .c-container article a",
         FaviconType: "h3 a",
         FaviconAddTo: "h3",
@@ -712,7 +1059,7 @@
           pageElement: "css;div#content_left > *",
           HT_insert: ["css;div#content_left", 2], // 1 = beforebegin; 2 = beforeend
           replaceE: "css;#page",
-          stylish: ".autopagerize_page_info, div.sp-separator {margin-bottom: 10px !important;}.c-img-border{display:none}",
+          stylish: ".autopagerize_page_info, div.sp-separator {margin-bottom: 10px !important;}.c-container:not([data-ac-rich-result]) .c-img-border{display:none}",
         }
       }
     }
@@ -1028,10 +1375,10 @@
         }
       };
       try {
-        let res = await GM.getValue("ACConfig", "{}")
+        let res = await acStorage.getValue("ACConfig", "{}")
         ACConfig = JSON.parse(res);
 
-        res = await GM.getValue("ACBlockRules", "[]")
+        res = await acStorage.getValue("ACBlockRules", "[]")
         this.blockRuleList = JSON.parse(res);
         if (!Array.isArray(this.blockRuleList)) this.blockRuleList = [];
         this.blockRuleList = this.blockRuleList.filter(x=>typeof x==='string');
@@ -1096,38 +1443,18 @@
       this.check90daoConn()
     }
 
-    initGM() {
-      if (typeof (GM) === "undefined") {
-        // 这个是ViolentMonkey的支持选项
-        GM = {};
-        GM.setValue = GM_setValue;
-        GM.getValue = GM_getValue;
-      }
-      if (typeof GM_getResourceText === 'undefined') {
-        GM_getResourceText = async function (aResourceName) {
-          // 如果没有这个接口，那就是没办法缓存这个数据，所以只能用本地的数据进行缓存了
-          let res = await (await fetch(await GM.getResourceUrl(aResourceName))).text();
-          let saveRes = await GM.getValue(aResourceName);
-          if (typeof (saveRes) === 'undefined') {
-            GM.setValue(aResourceName, res);
-          } else {
-            return saveRes;
-          }
-          return res;
-        }
-      }
-    }
+    initGM() { /* V1.5: use the manager API facade above. */ }
 
     bindGM() {
-      GM_registerMenuCommand('搜索净化 · 打开设置', function () {
+      acMenu('搜索净化 · 打开设置', function () {
         if (document.body && typeof PageFunc !== 'undefined') {
           const host = document.getElementById('ac-modern-ui');
           if (host) host.dispatchEvent(new Event('ac-open')); else PageFunc.InsertSettingMenu(true);
         }
       });
-      GM_registerMenuCommand('搜索净化 · 重置设置（保留屏蔽规则）', async function () {
+      acMenu('搜索净化 · 重置设置（保留屏蔽规则）', async function () {
         if (!confirm('恢复默认设置？屏蔽规则将保留。')) return;
-        await GM.setValue('ACConfig', '{}');
+        await acStorage.setValue('ACConfig', '{}');
         location.reload();
       });
     }
@@ -1145,11 +1472,11 @@
       for (const key in commonConfig) {
         commonConfig[key] = this.curConfig[key]
       }
-      GM.setValue('ACConfig', JSON.stringify(this.ACConfig));
+      acStorage.setValue('ACConfig', JSON.stringify(this.ACConfig));
     }
 
     saveBlockRule() {
-      GM.setValue('ACBlockRules', JSON.stringify(this.blockRuleList));
+      acStorage.setValue('ACBlockRules', JSON.stringify(this.blockRuleList));
     }
 
     renewConfig(newConfig) {
@@ -1205,15 +1532,16 @@
       }
 
       async function getRenderStyle() {
-        return GM_getResourceText(styleName)
+        return acResourceText(styleName)
       }
     }
 
     async loadSiteCSS() {
       if (acMobile && acMobileEngines.includes(this.options.siteName)) return; // mobile uses local CSS, not desktop Less
+      if (typeof less === 'undefined' || typeof less.render !== 'function') return; // local CSS still initializes
       console.mylog('CSS加载开始' + +this.curConfig.adsStyleMode)
       // 加载多列
-      if (this.curConfig.adsStyleEnable) {
+      if (this.curConfig.adsStyleEnable && !(this.options.siteName === 'baidu' && +this.curConfig.adsStyleMode === 2)) {
         if (+this.curConfig.adsStyleMode >= 1) {
           this.adsCSSList.leftCommonStyle = await this.loadStyleByName_WithLessCache(this.options.siteName + 'CommonStyle') // 单列效果
         }
@@ -1499,20 +1827,20 @@
   --ac-modern-fill: color-mix(in srgb, currentColor 2%, transparent);
   --ac-modern-hover: color-mix(in srgb, currentColor 5%, transparent);
 }
-.ac-modern-theme [data-ac-modern-result]:not([data-ac-modern-blocked]) {
+.ac-modern-theme [data-ac-modern-result]:not([data-ac-rich-result]):not([data-ac-modern-blocked]) {
   box-sizing:border-box!important; border:1px solid var(--ac-modern-line)!important;
   border-radius:15px!important; background:var(--ac-modern-fill)!important;
   padding:17px 19px!important; margin-bottom:13px!important; min-width:0;
   box-shadow:none!important; transition:border-color .15s,background-color .15s;
 }
-.ac-modern-theme [data-ac-modern-result]:not([data-ac-modern-blocked]):hover {
+.ac-modern-theme [data-ac-modern-result]:not([data-ac-rich-result]):not([data-ac-modern-blocked]):hover {
   background:var(--ac-modern-hover)!important;
   border-color:color-mix(in srgb,currentColor 24%,transparent)!important;
 }
-.ac-modern-theme [data-ac-modern-result] :is(h2,h3) {font-weight:600!important;letter-spacing:-.015em;line-height:1.4!important;overflow-wrap:anywhere;}
-.ac-modern-theme [data-ac-modern-result] :is(h2,h3) a {text-decoration-thickness:1px;text-underline-offset:3px;}
-.ac-modern-theme [data-ac-modern-result] :is(cite,.b_caption p,.VwiC3b,.c-abstract,.result__snippet) {line-height:1.65!important;overflow-wrap:anywhere;}
-.ac-modern-theme [data-ac-modern-result] :is(cite,.b_attribution,.zReHs) {font-size:12px!important;}
+.ac-modern-theme [data-ac-modern-result]:not([data-ac-rich-result]) :is(h2,h3) {font-weight:600!important;letter-spacing:-.015em;line-height:1.4!important;overflow-wrap:anywhere;}
+.ac-modern-theme [data-ac-modern-result]:not([data-ac-rich-result]) :is(h2,h3) a {text-decoration-thickness:1px;text-underline-offset:3px;}
+.ac-modern-theme [data-ac-modern-result]:not([data-ac-rich-result]) :is(cite,.b_caption p,.VwiC3b,.c-abstract,.result__snippet) {line-height:1.65!important;overflow-wrap:anywhere;}
+.ac-modern-theme [data-ac-modern-result]:not([data-ac-rich-result]) :is(cite,.b_attribution,.zReHs) {font-size:12px!important;}
 .ac-modern-theme .AC-CounterT {background:color-mix(in srgb,currentColor 8%,transparent)!important;color:inherit!important;border:1px solid var(--ac-modern-line);font-size:11px!important;border-radius:6px!important;width:auto!important;min-width:22px;padding:0 5px;line-height:20px!important;font-variant-numeric:tabular-nums;}
 .ac-modern-theme .sp-separator {min-width:0!important;border:1px solid var(--ac-modern-line)!important;background:var(--ac-modern-fill)!important;border-radius:12px!important;box-shadow:none!important;margin:14px 0!important;padding:9px!important;color:inherit!important;}
 .ac-modern-theme .sp-separator a,.ac-modern-theme .sp-separator a span {color:inherit!important;text-shadow:none!important;}
@@ -1529,7 +1857,7 @@ button.ac-modern-block[hidden] {display:none!important;}
 button.ac-modern-reveal {display:block!important;text-align:left!important;width:100%!important;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px dashed color-mix(in srgb,currentColor 24%,transparent)!important;border-radius:10px!important;background:transparent!important;color:inherit!important;opacity:.72;padding:10px 14px!important;cursor:pointer;font:12px/1.5 system-ui,sans-serif!important;}
 button.ac-modern-reveal[hidden]{display:none!important;}
 @media(hover:none){button.ac-modern-block{opacity:1;}}
-@media(max-width:700px){.ac-modern-theme [data-ac-modern-result]:not([data-ac-modern-blocked]){padding:12px 13px!important;border-radius:12px!important;}}
+@media(max-width:700px){.ac-modern-theme [data-ac-modern-result]:not([data-ac-rich-result]):not([data-ac-modern-blocked]){padding:12px 13px!important;border-radius:12px!important;}}
 @media(prefers-reduced-motion:reduce){.ac-modern-theme [data-ac-modern-result],button.ac-modern-block{transition:none!important;animation:none!important;}}
 `, 'AC-ModernLocal');
       }
@@ -1603,9 +1931,10 @@ button.ac-modern-reveal[hidden]{display:none!important;}
         row.append(text, input); $('#' + group).append(row);
       }
       const engine = CONST.options.siteName;
+      if (acMobile) $('.intro').textContent='点击结果下方的屏蔽按钮即可屏蔽网站；屏蔽后可撤销，或在规则页管理。';
       const names = { baidu:'百度', google:'Google', bing:'Bing', duck:'DuckDuckGo', haosou:'360 搜索', baidu_xueshu:'百度学术', google_scholar:'Google 学术' };
       const siteKey = engine === 'google_scholar' ? 'google' : engine === 'baidu_xueshu' ? 'baidu' : engine;
-      $('#engine').textContent = (names[engine] || engine) + ' · V1.4 · LuQi UserScripts' + (acMobile && acMobileEngines.includes(engine) ? ' · 移动端' : '');
+      $('#engine').textContent = (names[engine] || engine) + ' · V1.5 · LuQi UserScripts' + (acMobile && acMobileEngines.includes(engine) ? ' · 移动端' : '');
       $('#advanced').href = CONST.openSeetingsUrl || 'https://ac-baidu.tujidu.com/pages/custom/#' + engine;
       function countRules() { $('#count').textContent = $('#rules').value.split(/\r?\n/).filter(x => x.trim()).length + ' 条'; }
       let toastTimer, toastAction;
@@ -1633,9 +1962,9 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       const maybeWelcome = total => {
         if (welcomeChecked || !total) return;
         welcomeChecked = true;
-        Promise.resolve(GM.getValue('ACModernWelcomeSeen',false)).then(async seen=>{
+        Promise.resolve(acStorage.getValue('ACModernWelcomeSeen',false)).then(async seen=>{
           if(seen) return;
-          await GM.setValue('ACModernWelcomeSeen',true);
+          await acStorage.setValue('ACModernWelcomeSeen',true);
           if(!dialog.open && toast.hidden) this.modernNotify('搜索净化已启用。点击这里调整外观与过滤规则。','打开设置',show,12000);
         }).catch(()=>{});
       };
@@ -1667,23 +1996,23 @@ button.ac-modern-reveal[hidden]{display:none!important;}
           $('#isDarkModeEnable').closest('.setting').querySelector('small').textContent='移动端启用轻量卡片暗色样式';
         }
         $('#rules').value = CONST.blockRuleList.join('\n'); countRules();
-        $('.error').textContent = ''; updateSummary(); dialog.showModal();
+        $('.error').textContent = ''; updateSummary(); if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open','');
       }
       $('.launcher').addEventListener('click', show);
-      $('.close').addEventListener('click', () => dialog.close());
-      dialog.addEventListener('click', e => { if (e.target === dialog) { const r = dialog.getBoundingClientRect(); if(e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close(); } });
+      $('.close').addEventListener('click', () => typeof dialog.close === 'function' ? dialog.close() : dialog.removeAttribute('open'));
+      dialog.addEventListener('click', e => { if (e.target === dialog) { const r = dialog.getBoundingClientRect(); if(e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { if (typeof dialog.close === 'function') dialog.close(); else dialog.removeAttribute('open'); } } });
       $('#rules').addEventListener('input', countRules);
       shadow.addEventListener('change',updateSummary);
       $('#copyRules').addEventListener('click', async () => {
         const btn=$('#copyRules');
         try { await navigator.clipboard.writeText($('#rules').value); btn.textContent='已复制'; }
-        catch { tab('domains'); $('#rules').focus(); $('#rules').select(); btn.textContent='请按 Ctrl+C 复制'; }
+        catch { tab('domains'); $('#rules').focus(); $('#rules').select(); btn.textContent=acMobile?'请长按选中文字复制':'请按 Ctrl+C 复制'; }
         setTimeout(()=>btn.textContent='复制规则',2000);
       });
       $('.save').addEventListener('click', async () => {
         $('.save').disabled = true; $('.error').textContent = '';
         try {
-          const config = JSON.parse(await GM.getValue('ACConfig', '{}')) || {};
+          const config = JSON.parse(await acStorage.getValue('ACConfig', '{}')) || {};
           config.common = { ...CONST.ACConfig.common, ...config.common };
           config[siteKey] = { ...CONST.ACConfig[siteKey], ...config[siteKey] };
           for (const [, key] of switches) if (!$('#' + key).disabled) config.common[key] = $('#' + key).checked;
@@ -1692,9 +2021,9 @@ button.ac-modern-reveal[hidden]{display:none!important;}
             config[siteKey].adsStyleEnable = $('#layout').value !== '0';
           }
           const rules = [...new Set($('#rules').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];
-          await GM.setValue('ACBlockRules', JSON.stringify(rules));
-          await GM.setValue('ACConfig', JSON.stringify(config));
-          await GM.setValue('SyncConfig', JSON.stringify({refreshUrl:true, stamp:Date.now()}));
+          await acStorage.setValue('ACBlockRules', JSON.stringify(rules));
+          await acStorage.setValue('ACConfig', JSON.stringify(config));
+          await acStorage.setValue('SyncConfig', JSON.stringify({refreshUrl:true, stamp:Date.now()}));
           location.reload();
         } catch(e) { $('.error').textContent = '保存失败：' + (e?.message || e); $('.save').disabled = false; }
       });
@@ -1876,7 +2205,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
                   url = url + "&wd=&eqid=";
                 }
 
-                let gmRequestNode = GM_xmlhttpRequest({
+                let gmRequestNode = acRequest({
                   url: url,
                   headers: { "Accept": "*/*", "Referer": c_curhref.replace(/^http:/, "https:") },
                   method: "GET",
@@ -2096,7 +2425,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       }
 
       console.mylog('即将插入CSS1')
-      if (CONST.curConfig.adsStyleEnable) {
+      if (CONST.curConfig.adsStyleEnable && !(CONST.options.siteName === 'baidu' && +CONST.curConfig.adsStyleMode === 2)) {
         console.mylog('即将插入CSS2')
 
         if (+CONST.curConfig.adsStyleMode === 1) {
@@ -2121,7 +2450,9 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       }
 
       CONST.cssAutoInsert.add("styleLogo", ".minidiv #logo img{width: 100px;height: unset;margin-top: 0.3rem;} body.purecss-mode:before{display: none;}")
-      CONST.cssAutoInsert.add("specialBAIDU", ".opr-recommends-merge-imgtext{display:none!important;}.res_top_banner{display:none!important;}.headBlock, body>div.result-op{display:none;}")
+      if (CONST.options.siteName === "baidu" && +CONST.curConfig.adsStyleMode === 2) {
+        if (CONST.curConfig.isAdsEnable) CONST.cssAutoInsert.add("specialBAIDU", ".res_top_banner{display:none!important;}");
+      } else CONST.cssAutoInsert.add("specialBAIDU", ".opr-recommends-merge-imgtext{display:none!important;}.res_top_banner{display:none!important;}.headBlock, body>div.result-op{display:none;}")
       CONST.cssAutoInsert.add("animationStyle", `
         @keyframes ani_leftToright {
           0% { opacity: 0; }
@@ -2183,7 +2514,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       if (CONST.curConfig.HuYanMode) {
         CONST.cssAutoInsert.add("huYanStyle", CONST.adsCSSList.huyanStyle)
       }
-      if (CONST.curConfig.adsStyleEnable && CONST.curConfig.isAdsEnable) {
+      if (CONST.curConfig.adsStyleEnable && CONST.curConfig.isAdsEnable && !(CONST.options.siteName === "baidu" && +CONST.curConfig.adsStyleMode === 2)) {
         CONST.cssAutoInsert.add("adsBlockStyle", "#bottomads{display:none;} #content_left>div:not([id])>div[cmatchid], #content_left>div[id*='300']:not([class*='result']),#content_right td>div:not([id]),#content_right>br{position:absolute;top:-6666px;}")
       }
       if (CONST.curConfig.BgEnable) {
@@ -2342,7 +2673,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
             }
             // 对url的数据进行读取
             CONST.options.useItem.pager.startFilter && curSite.pager.startFilter();
-            GM_xmlhttpRequest({
+            acRequest({
               url: url,
               method: "GET",
               timeout: 5000,
@@ -2717,6 +3048,26 @@ button.ac-modern-reveal[hidden]{display:none!important;}
     }
   }
 
+  // V1.5: preserve desktop Baidu encyclopedia and native rich-result templates.
+  function isDesktopBaiduRich(node) {
+    if (acMobile || CONST.options.siteName !== 'baidu' || !node) return false;
+    const template = ['tpl','data-tpl','data-template','data-module'].map(k=>node.getAttribute(k)||'').join(' ');
+    if (/baike|encyclop|knowledge|百科/i.test(template) || node.matches('.result-op,.c-result-op')) return true;
+    if (node.querySelector('[class*="op_baike"],[class*="op-baike"],[data-tpl*="baike"],[tpl*="baike"]')) return true;
+    const mainLinks = [node.getAttribute('mu'),node.querySelector('h3 a')?.getAttribute('href'),node.querySelector('h3 a')?.getAttribute('data-mdurl')];
+    return mainLinks.some(value=>{try{return new URL(value,location.href).hostname==='baike.baidu.com';}catch{return false;}});
+  }
+  function markDesktopBaiduRich() {
+    if (acMobile || CONST.options.siteName !== 'baidu') return;
+    for (const node of document.querySelectorAll('#content_left > .c-container,#content_left > #double > .c-container')) {
+      const rich=isDesktopBaiduRich(node);
+      if(rich!==node.hasAttribute('data-ac-rich-result'))node.toggleAttribute('data-ac-rich-result',rich);
+    }
+  }
+  function isProtectedBaiduTitle(node) {
+    return !!node.closest('[data-ac-rich-result]');
+  }
+
   class PageBlockClass {
     constructor() {
       this.curSite = CONST.options.useItem;
@@ -2744,6 +3095,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       };
       const direct = fromUrl(node.getAttribute('mu')) || fromUrl(link?.getAttribute('data-mdurl')) || fromUrl(link?.href);
       if (direct) return direct;
+      if (node.hasAttribute('data-ac-rich-result') && /baike|百科/i.test((node.getAttribute('tpl')||'')+' '+(node.getAttribute('data-tpl')||''))) return 'baike.baidu.com';
       const attributions = node.querySelectorAll('cite,.c-showurl,.c-color-gray,.result__url__domain' + (this.curSite.FaviconType ? ',' + this.curSite.FaviconType : ''));
       for (const attribution of attributions) {
         const match = (attribution.textContent || '').match(/(?:https?:\/\/)?((?:[\p{L}\d-]+\.)+[\p{L}]{2,63})(?=[:/\s›»|]|$)/u);
@@ -2773,6 +3125,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
     start() {
       if (!document.body || !this.curSite.MainType || !this.curSite.BlockType) return;
       document.body.classList.toggle('ac-modern-theme', !!CONST.curConfig.modernStyleEnable && (!!CONST.curConfig.enableCSS || document.body.classList.contains('ac-mobile')));
+      markDesktopBaiduRich();
       const enabled = !!CONST.curConfig.isBlockEnable;
       let total=0, blockedCount=0;
       for (const node of document.querySelectorAll(this.curSite.MainType)) {
@@ -2781,8 +3134,10 @@ button.ac-modern-reveal[hidden]{display:none!important;}
         total++;
         if (!node.hasAttribute('data-ac-modern-result')) node.setAttribute('data-ac-modern-result','');
         const host = this.getHost(node);
+        const rich = node.hasAttribute('data-ac-rich-result');
         let button = node.querySelector('button.ac-modern-block');
-        if (enabled && host && !button) {
+        if (rich && button) { button.remove(); button=null; }
+        if (!rich && enabled && host && !button) {
           button = document.createElement('button'); button.type = 'button';
           button.className = 'ac-modern-block'; button.textContent = '⊘ 屏蔽';
           const target = heading.closest('a') || heading;
@@ -2794,16 +3149,16 @@ button.ac-modern-reveal[hidden]{display:none!important;}
             if (!domain || button.disabled) return;
             button.disabled = true;
             try {
-              const raw = JSON.parse(await GM.getValue('ACBlockRules','[]'));
+              const raw = JSON.parse(await acStorage.getValue('ACBlockRules','[]'));
               const rules = Array.isArray(raw) ? raw.filter(x=>typeof x==='string') : [];
               const added = !rules.includes(domain);
               if (added) rules.push(domain);
-              await GM.setValue('ACBlockRules',JSON.stringify(rules));
+              await acStorage.setValue('ACBlockRules',JSON.stringify(rules));
               CONST.blockRuleList = rules; this._updateRegListRule(); this.start();
               PageFunc.modernNotify?.('已屏蔽 '+domain, added?'撤销':null, added?async()=>{
-                const latest=JSON.parse(await GM.getValue('ACBlockRules','[]'));
+                const latest=JSON.parse(await acStorage.getValue('ACBlockRules','[]'));
                 const next=(Array.isArray(latest)?latest:[]).filter(rule=>rule!==domain);
-                await GM.setValue('ACBlockRules',JSON.stringify(next));
+                await acStorage.setValue('ACBlockRules',JSON.stringify(next));
                 CONST.blockRuleList=next; this._updateRegListRule(); this.start();
                 PageFunc.modernNotify?.('已撤销 '+domain+' 的屏蔽规则');
               }:null,10000);
@@ -2884,9 +3239,10 @@ body[data-ac-desktop-center="baidu"] #container #content:has(#content_left){box-
 body[data-ac-desktop-center="baidu"] #container{position:relative!important;}
 body[data-ac-desktop-center="baidu"] #content_left{box-sizing:border-box!important;display:block!important;width:min(var(--ac-center-width),calc(100% - 2 * var(--ac-center-gap)))!important;max-width:none!important;min-width:0!important;margin-inline:auto!important;padding-inline:0!important;float:none!important;position:relative!important;left:auto!important;right:auto!important;transform:none!important;grid-template-columns:none!important;}
 body[data-ac-desktop-center="baidu"] #content_left > #double{box-sizing:border-box!important;display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;margin-inline:0!important;padding-inline:0!important;float:none!important;left:auto!important;right:auto!important;transform:none!important;grid-template-columns:none!important;}
-body[data-ac-desktop-center="baidu"] #content_left > .c-container,
-body[data-ac-desktop-center="baidu"] #content_left > #double > .c-container,
-body[data-ac-desktop-center="baidu"] #content_left [data-ac-modern-result]{box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;float:none!important;margin-inline:0!important;}
+body[data-ac-desktop-center="baidu"] #content_left > .c-container:not([data-ac-rich-result]),
+body[data-ac-desktop-center="baidu"] #content_left > #double > .c-container:not([data-ac-rich-result]){box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;float:none!important;margin-inline:0!important;}
+body[data-ac-desktop-center="baidu"] #content_left [data-ac-rich-result]{max-width:100%!important;}
+/* Native rich cards keep their width, grid, flex and image/text geometry. */
 body[data-ac-desktop-center="baidu"] #content_right{display:none!important;}
 body[data-ac-desktop-center="duck"] #react-layout .serp__results:has(.react-results--main),
 body[data-ac-desktop-center="duck"] #react-layout .serp__results-wrapper:has(.react-results--main),
@@ -2990,7 +3346,7 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
         if(node.closest('[data-ac-mobile-ad]')) continue;
         const heading=node.querySelector(profile.title);
         if(!heading) continue;
-        const link=heading.closest('a[href]') || heading.querySelector('a[href]') || node.querySelector('a[href]:has(h3),a[href]:has(h2),a[href]:has(.c-title),a[href]:has(.vvjwJb)');
+        const link=heading.closest('a[href]') || heading.querySelector('a[href]') || [...node.querySelectorAll('a[href]')].find(a=>a.querySelector('h3,h2,.c-title,.vvjwJb'));
         if (link) { if(!node.contains(link) || !acMobileURL(link.getAttribute('href'))) continue; }
         else if (engine!=='baidu' || !acMobileDirect(node,null)) continue;
         found.set(node,{heading,link});
@@ -3054,7 +3410,7 @@ body.ac-mobile.ac-mobile-dark.ac-modern-theme [data-ac-mobile-card] :is(p,cite,.
       window.addEventListener('popstate',schedule);
       window.addEventListener('pageshow',schedule);
       document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();});
-      GM_addValueChangeListener('SyncConfig',(k,o,v,remote)=>{if(remote){try{if(JSON.parse(v).refreshUrl)location.reload();}catch{}}});
+      acListen('SyncConfig',(k,o,v,remote)=>{if(remote){try{if(JSON.parse(v).refreshUrl)location.reload();}catch{}}});
       schedule();
     };
     MyApi.safeWaitFunc('body',boot,20,true);
@@ -3211,17 +3567,18 @@ body.ac-mobile.ac-mobile-dark.ac-modern-theme [data-ac-mobile-card] :is(p,cite,.
     }, 300, 10000000)
     /***All***/
     CONST.addIntervalTrigger('all', 'body', () => {
+      markDesktopBaiduRich();
       PageFunc.RedirectHandle()
       if (CONST.curConfig.isFaviconEnable && CONST.options.useItem.FaviconType) { // 显示favicon图标
         // 延迟2秒加载，减少可能出现的问题
-        PageFunc.addFavicon(document.querySelectorAll(CONST.options.useItem.FaviconType)); // 添加Favicon显示
+        PageFunc.addFavicon([...document.querySelectorAll(CONST.options.useItem.FaviconType)].filter(node=>!isProtectedBaiduTitle(node))); // 添加Favicon显示
       } else {
         document.querySelectorAll(CONST.options.useItem.FaviconType || '#ac-no-favicon').forEach((one) => {
           one.removeAttribute("ac_faviconstatus");
         })
       }
       if (CONST.curConfig.isCounterEnable && CONST.options.useItem.CounterType) {
-        PageFunc.addCounter(document.querySelectorAll(CONST.options.useItem.CounterType)); // 显示计数器
+        PageFunc.addCounter([...document.querySelectorAll(CONST.options.useItem.CounterType)].filter(node=>!isProtectedBaiduTitle(node))); // 显示计数器
       } else {
         document.querySelectorAll(".AC-CounterT").forEach(one => {
           one.parentElement.removeAttribute('SortIndex');
@@ -3247,7 +3604,7 @@ body.ac-mobile.ac-mobile-dark.ac-modern-theme [data-ac-mobile-card] :is(p,cite,.
     // CONST.options.useItem = 网站的静态选择器  
 
     MyApi.safeWaitFunc('html', () => {
-      GM_addValueChangeListener('SyncConfig', (key, oldVal, newVal = '{}', remote) => {
+      acListen('SyncConfig', (key, oldVal, newVal = '{}', remote) => {
         const syncOptions = JSON.parse(newVal)
         CONST.renewConfig(syncOptions)
         if (syncOptions.refreshUrl) MyApi.refreshAfter(500)
@@ -3285,6 +3642,7 @@ body.ac-mobile.ac-mobile-dark.ac-modern-theme [data-ac-mobile-card] :is(p,cite,.
           document.body.classList.add('ac-ready')
         }, 400)
       }
+      markDesktopBaiduRich();
       updateDesktopCenter();
       PageFunc.InsertSettingMenu()
       if (CONST.curConfig.isAutopage) {
