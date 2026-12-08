@@ -11,7 +11,7 @@
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-end
-// @version  2.4.1
+// @version  2.4.2
 // @homepageURL https://github.com/LuQiRay/Luqi-UserScripts
 // @supportURL  https://github.com/LuQiRay/Luqi-UserScripts/issues
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
@@ -392,6 +392,7 @@
 // @grant    GM_addValueChangeListener
 // @grant    unsafeWindow
 // @namespace 1353464539@qq.com
+// @notes      2.4.2: 网页长图、图片提取、自动滚动。
 // @notes      2.4.1: 新增快捷工具：本地二维码、自动刷新、标题及链接复制。
 // @notes      2.4: 新增关于、历史日志与手动检查更新，不新增更新弹窗。
 // @notes      2.3: 百度百科词条页净化，隐藏右侧广告、猜你喜欢及相关搜索。
@@ -405,104 +406,11 @@
 // @notes      1.5: Stay 匹配规则、PNG 图标、GM API 兼容及百度百科布局保护。
 // ==/UserScript==
 
-// ============================================================================
-// A. LuQi UserScripts · 改版维护记录（非 AC 原版发布）
-// ============================================================================
-// 2026-12-08 · V2.4：设置内置关于、历史更新日志与手动检查更新，不新增更新弹窗。
-// 2026-12-08 · V2.3：百度百科词条页独立净化，保留原生正文、目录及参考资料。
-// 2026-12-08 · V2.2：调整 AI 搜索入口，增加关键词复制功能。
-// 项目名称：搜索净化 / Search Clean
-// 维护者：LuQiRay（陆柒）
-// 原作者：AC；原版基线：V27.20；原版权及 GPL-3.0-only 许可保留。
-// 2026-12-08 · V1.2：更新安装信息、图标、分类设置、页面统计、首次引导、撤销屏蔽；
-//                     将原版说明与历史日志独立归档于下方。基于 V1.1 修改。
-// 2026-12-08 · V1.3：增加移动端独立适配、触屏交互和动态结果识别；移动端保留原生翻页。
-// 2026-12-08 · V1.4：修复桌面单列居中；本地 CSS 覆盖旧版左偏移，宽屏侧栏按空间显示。
-// 2026-12-08 · V1.5：标准 match、PNG 图标、精简介绍、Stay GM API 兼容；百度百科等富结果布局保护。
-// 2026-12-08 · V1.8：恢复百度移动端自动翻页，支持连续加载、错误重试及追加结果二次净化。
-// 2026-12-08 · V1.7：根据 Safari 实际归档修复百度 /from=…/s 路由；新增竞价广告、推荐、视频及 App 推广规则。
-// 2026-12-08 · V1.6：百度移动端扩展结果识别、广告及 App 推广过滤、本地样式兜底与统计。
-// V1.1：Modern 改版的 GitHub 发布版本，使用独立版本号和更新地址。
-// 改版仓库：https://github.com/LuQiRay/Luqi-UserScripts
-// 说明：以下 B/C 区仅为历史注释，不是生效的 UserScript 元数据。
-// ============================================================================
-// B. AC 原作者脚本说明（原文归档）
-// ============================================================================
-// name: AC-baidu-重定向优化百度搜狗谷歌必应搜索_favicon_双列
-// name:en: AC-baidu-google_sogou_bing_RedirectRemove_favicon_adaway_TwoLine
-// name:zh: AC-baidu-重定向优化百度搜狗谷歌必应搜索_favicon_双列
-// name:ja: AC-baidu-重定向最適化Baiduの搜狗のGoogleのBing検索結果のリダイレクト除去+favicon
-// description: 1.繞過百度、搜狗、谷歌、好搜搜索結果中的自己的跳轉鏈接，直接訪問原始網頁-反正都能看懂 2.新增自定义网站拦截功能 3添加Favicon显示 4.页面CSS 5.添加计数 6.开关选择以上功能 7.自动翻页功能
-// description:en: 1.bypass the redirect link at baidu\sogou\google\haosou; 2.remove ads at baidu; 3.add Favicon for each website; 4.render your own style; 5.counter; 6.Switch to handle all 7.Auto Pager
-// description:ja: 1.迂回Baidu、Sogou、Google、Haosou検索検索結果の中の自分の遷移リンク; 2.Baiduの余分な広告を取り除く; 3.コメントを追加; 4.ページのカスタムCSP; 5.カウントを追加; 6.スイッチは以上の機能を選択します; 7.自動ページめくり.
-// author: AC
-// version: 27.20
-// create: 2015-11-25
-// lastmodified: 2026-06-18
-// copyright: 2015-2026, AC
-// license: GPL-3.0-only
-// homepageURL: https://greasyfork.org/zh-TW/scripts/14178
-// supportURL: https://joinqq.90dao.com
-// home-url2: https://github.com/langren1353/GM_script
-// feedback-url: https://github.com/langren1353/GM_script
-// ============================================================================
-// C. AC 原版历史更新日志（原文归档）
-// ============================================================================
-// 2026.06-18-V27.20 修复百度错位的问题
-// 2026.01-06-V27.19 修复百度、谷歌、必应的一些bug，增加页面加载动画，优化页面资源占用，避免大量的资源占用
-// 2025.10-22-V27.18 修复谷歌、百度在不同缩放屏幕下导致的错位问题
-// 2025.07-12-V27.17 修复谷歌单双列样式表问题、优化百度样式表；增加less.js资源，避免jsdelivr异常无法加载
-// 2025.06-04-V27.15 修复谷歌单列、双列显示问题；修复谷歌使用百度Icon问题
-// 2025.04-11-V27.14 修复百度灰度测试导致的重定向判定规则失效问题
-// 2025.03-22-V27.13 修复google更新导致多列问题、修复百度翻页问题
-// 2025.03-10-V27.12 修复duckduckGO 样式表问题；新增好搜页面双列支持
-// 2025.03-07-V27.11 fix for less.js issue at high version browser, read html without head tag 
-// 2025.03-04-V27.10 fix：谷歌百度模式显示效果；Less.js被Q的问题；谷歌第二页脚本问题；
-// 2025.01-14-V27.09 fix：谷歌样式生效问题、谷歌显示字体问题、必应去广告失效导致的所有数据丢失问题
-// 2024.11-17-V27.07 fix：谷歌排版问题、谷歌翻页后图片无效问题
-// 2024.08-26-V27.06 fix：暗黑模式
-// 2024.08-19-V27.05 fix：拦截功能、被拦截域名问题、和其他脚本兼容的CSS植入问题、优化域名检测逻辑；
-// 2024.08-16-V27.04 修复：谷歌双列加载缓慢、双列效果优化、单列居中效果优化；bing页面bug修复；暗黑模式引入；编号、下划线功能修复；鸭鸭修复 & 勿忘国耻
-// 2024.08-09-V27.03 增加字节跳动的Vue地址，避免部分地区打不开lib.baomitu.com导致的脚本无效
-// 2024.08-06-V27.02 更换域名，解决SNI拦截问题；优化右侧栏显示逻辑-双列以上隐藏
-// 2024.08-06-V27.01 重构-十周年优化版，优化项：1.重构设置功能，提供更强大的设置功能；2.极大优化页面加载动画效果；3.修复现有页面显示和效果（谷歌[主]、必应）单列、多列；4.兼容ViolentMonkey，兼容Firefox浏览器
-// 2024.03-05-V26.10 fix: 谷歌白屏的问题；再次支持鸭鸭搜索引擎，鸭鸭三列支持；baidu\Google双列功能
-// 2023.12-16-V26.07 日常维护；优化各页面加载卡顿的问题，优化搜索引擎显示效果
-// 2023.06-19-V26.06 修复谷歌显示效果的错位问题等，修复谷歌异常白屏问题
-// 2022.12-07-V26.04 修复必应错位问题；优化谷歌双列动画问题
-// 2022.08-23-V26.03 修复因背景图引起的看不清字的问题;修复百度单列错位问题;修复google自定义按钮不可见
-// 2022.08-23-V26.02 加快代码执行速度；减少动画撕裂；替换CDN的md5库
-// 2022.08-22-V26.01 因甲癌手术和公司事务停更了2个月，目前补上，推荐更新。 1.修复百度加载缓慢的问题；2.修复谷歌样式加载顺序异常的问题；3.整体优化样式加载时间，更流畅了
-// 2022.06-18-V25.09 修复可能出现的脚本参数读取失败导致的脚本不执行的异常 & 修复 拦截规则特殊参数的问题 & 更换CDN地址
-// 2022.06-16-V25.06 优化重定向逻辑，部分网站只需要稍作处理，不用做接口请求了，感谢众多搜索引擎的版本迭代更新
-// 2022.04-08-V25.05 主要修复Block功能；其次优化样式加载速度-减少撕裂感
-// 2022.03-07-V25.04 修复谷歌、必应样式问题；修复并优化拦截功能
-// 2022.01-29-V25.02 修复谷歌、百度、必应的部分样式错位的问题
-// 2021.12-06-V25.01 修复百度样式偏左 & 修复谷歌样式显示
-// 2021.10-31-V24.29 fixed Less requirement for faster Load
-// 2021.10-29-V24.27 移除必应能选择的广告；增加自定义样式less的支持
-// 2021.09-02-V24.26 修复必应多favicon，修复百度百科问题；修复谷歌一个小问题
-// 2021.07-16-V24.25 修复一个bug；兼容百度下搜索股票tag；
-// 2021.06-15-V24.24 更换cdn地址
-// 2017.05.12 -> 2021.06-15 && V8.6 -> V24.24 各种各样的历史更新记录，从一个版本迭代到另一个版本
-// 2017.05.12-V8.4 新增：默认屏蔽谷歌的安全搜索功能
-// 2017.05.05-V8.3 修复include范围太小导致的百度知道的屏蔽问题
-// 2017.05.04-V8.2 终于修复了百度知道图片替换了文字的这个大BUG; 顺便处理了superapi.zhidao.baidu.com; 新增谷歌搜索结果重定向去除
-// 2017.05.04-V8.1 终于修复了百度知道图片替换了文字的这个大BUG，顺便处理了superapi.zhidao.baidu.com
-// 2017.05.04-V8.0 终于修复了百度知道图片替换了文字的这个大BUG，待测试
-// 2017.03.28-V7.6 修复在ViolentMonkey上的不支持的问题
-// 2017.03.28-V7.5 尝试修复chrome上的问题
-// 2017.03.21-V7.4 尝试处理Edge上不支持的问题，结果发现是Edge本身的TamperMonkey支持有问题
-// 2017.03.19-V7.3 修复打开百度之后再次点击“百度一下”导致的无法更新重定向问题
-// 2017.03.19-V7.2 未知原因chrome的MutationObserver无法使用了，继续回归以前的DOMNodeInserted
-// 2017.02.17-V7.0 修复搜狗的搜索结果重定向问题+改个名字
-// 2017.02.17-V6.9 修复搜狗的搜索结果重定向问题
-// 2016.10.27-V6.7 修复了以前的重复请求，现在的请求数应该小了很多，网络也就不卡了，感觉萌萌哒
-// 2016.04.24-V6.6 恢复以前的版本，因为兼容性问题
-// 2015.12.01-V5.0 加入搜狗的支持，但是支持不是很好
-// 2015.11.25-V2.0 优化，已经是真实地址的不再尝试获取
-// 2015.11.25-V1.0 完成去掉百度重定向的功能
-// ==================== 原版历史归档结束 ====================
+// Search Clean / 搜索净化 — LuQiRay（陆柒）维护
+// Copyright 2015-2026 AC; modified by LuQiRay, 2026. GPL-3.0-only.
+// 原版：https://greasyfork.org/zh-TW/scripts/14178
+// 原版源码：https://github.com/langren1353/GM_script
+// 改版：https://github.com/LuQiRay/Luqi-UserScripts
 
 ~(async () => {
   // V2.3: Baidu Baike article cleanup. Independent from search result layout and GM APIs.
@@ -600,6 +508,7 @@
   }
   // V2.4: local release notes. No startup requests or update popups.
   const AC_RELEASES = [
+  ["2.4.2", "网页工具增强", ["新增网页长图、图片提取及自动滚动。", "精简旧版历史注释，保留原作者版权及开源许可。"]],
   ["2.4.1", "快捷工具", ["新增网页二维码（本地生成）、网页自动刷新、标题及链接复制。", "自动刷新默认关闭，仅当前标签页及网址，保留原有搜索及净化功能。"]],
   [
     "2.4",
@@ -5415,13 +5324,13 @@ module.exports = QRCode;
       .categories{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:5px 0 8px}.category{border:1px solid var(--line);background:var(--bg);border-radius:7px;min-height:34px;padding:5px 2px;color:var(--muted);font-size:11px}.category[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--hover);font-weight:700}.category:hover{background:var(--hover)}nav{display:grid;gap:3px}.hint{font-size:10px;color:var(--muted);padding:6px 4px 2px;line-height:1.5;margin:0}.label{overflow:hidden;text-overflow:ellipsis}a{display:flex;align-items:center;gap:8px;min-height:39px;border-radius:9px;padding:5px 6px;text-decoration:none!important;white-space:nowrap;cursor:pointer;border:1px solid transparent}a:hover,a:focus-visible{background:var(--hover)}a[aria-current=page]{background:var(--hover);border-color:var(--line);cursor:default;color:var(--accent)}.mark{display:grid;place-items:center;width:26px;height:26px;flex:0 0 26px;color:#fff;border-radius:7px;font-weight:700;font-size:14px}.mark[data-small]{font-size:10px}.label{font-size:12px;font-weight:500}.current{margin-left:auto;font-size:10px;color:var(--accent)}
       :host([data-compact]){left:max(5px,env(safe-area-inset-left,0px))!important;top:auto!important;bottom:calc(105px + env(safe-area-inset-bottom,0px))!important;transform:none!important}.panel{max-height:calc(100dvh - 140px)}:host([data-compact]) .panel{width:192px}:host([data-compact]) .category{min-height:44px}:host([data-compact]) a{min-height:44px}:host([data-compact]) .close{width:44px;height:44px}
       .copy-query{width:100%;min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--hover);color:var(--accent);font-size:12px;margin-top:6px;padding:6px;}:host([data-compact]) .copy-query{min-height:44px}
-      .category[data-group="4"]{grid-column:1/-1}.tools{display:grid;gap:6px}.tools button,.tools select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:6px;width:100%}.tools button:hover{background:var(--hover)}.tools button:disabled{opacity:.5;cursor:default}.tools .tool-detail{border:1px solid var(--line);border-radius:8px;padding:6px;display:grid;gap:6px}.tools canvas{display:block;width:100%;height:auto;image-rendering:pixelated;background:white}.tools label,.tools output{font-size:11px;color:var(--muted)}.tools textarea{width:100%;min-height:78px;resize:vertical;font:11px/1.4 sans-serif;background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:5px}.tools [hidden]{display:none!important}
+      .category[data-group="4"]{grid-column:1/-1}.tools{display:grid;gap:6px}.tools button,.tools select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:6px;width:100%}.tools button:hover{background:var(--hover)}.tools button:disabled{opacity:.5;cursor:default}.tools .tool-detail{border:1px solid var(--line);border-radius:8px;padding:6px;display:grid;gap:6px}.tools canvas{display:block;width:100%;height:auto;image-rendering:pixelated;background:white}.tools label,.tools output{font-size:11px;color:var(--muted)}.tools textarea{width:100%;min-height:78px;resize:vertical;font:11px/1.4 sans-serif;background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:5px}.tools [hidden]{display:none!important}.image-list{display:grid;gap:8px;max-height:280px;overflow:auto}.image-list img{width:100%;max-height:100px;object-fit:contain}.image-list a{white-space:normal;overflow-wrap:anywhere;display:block;font-size:11px}.tools input[type=range]{width:100%}
       @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-    </style><button class="toggle" type="button" aria-label="切换搜索引擎" aria-expanded="false" title="切换搜索引擎"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="5.5"/><path d="m14 14 4 4M16 5h5m-2-2 2 2-2 2M3 20h5m-3-2-2 2 2 2"/></svg></button><section class="panel" aria-label="搜索引擎快捷切换" hidden><div class="head"><strong>切换搜索引擎</strong><button type="button" class="close" aria-label="收起搜索引擎">×</button></div><p class="query"></p><div class="categories" role="group" aria-label="搜索分类"></div><nav aria-label="搜索引擎列表"></nav><button class="copy-query" type="button" hidden>复制当前关键词</button><div class="tools" hidden><button type="button" data-tool="qr">▦ 网页生成二维码</button><div class="tool-detail" data-detail="qr" hidden><canvas aria-label="当前网页二维码"></canvas><button type="button" data-tool="saveqr">保存二维码 PNG</button></div><button type="button" data-tool="refresh">↻ 网页自动刷新</button><div class="tool-detail" data-detail="refresh" hidden><label>刷新间隔 <select aria-label="刷新间隔"><option value="15">15 秒</option><option value="30">30 秒</option><option value="60" selected>1 分钟</option><option value="300">5 分钟</option><option value="600">10 分钟</option></select></label><button type="button" data-tool="start">开启自动刷新</button><button type="button" data-tool="stop" disabled>停止自动刷新</button><output aria-live="off">未开启</output></div><button type="button" data-tool="copy">⧉ 复制标题及链接</button><textarea aria-label="手动复制标题及链接" readonly hidden></textarea><p class="hint tool-status" aria-live="polite"></p></div><p class="hint" aria-live="polite">点击后使用当前关键词搜索</p></section>`;
+    </style><button class="toggle" type="button" aria-label="切换搜索引擎" aria-expanded="false" title="切换搜索引擎"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="5.5"/><path d="m14 14 4 4M16 5h5m-2-2 2 2-2 2M3 20h5m-3-2-2 2 2 2"/></svg></button><section class="panel" aria-label="搜索引擎快捷切换" hidden><div class="head"><strong>切换搜索引擎</strong><button type="button" class="close" aria-label="收起搜索引擎">×</button></div><p class="query"></p><div class="categories" role="group" aria-label="搜索分类"></div><nav aria-label="搜索引擎列表"></nav><button class="copy-query" type="button" hidden>复制当前关键词</button><div class="tools" hidden><button type="button" data-tool="qr">▦ 网页生成二维码</button><div class="tool-detail" data-detail="qr" hidden><canvas aria-label="当前网页二维码"></canvas><button type="button" data-tool="saveqr">保存二维码 PNG</button></div><button type="button" data-tool="refresh">↻ 网页自动刷新</button><div class="tool-detail" data-detail="refresh" hidden><label>刷新间隔 <select aria-label="刷新间隔"><option value="15">15 秒</option><option value="30">30 秒</option><option value="60" selected>1 分钟</option><option value="300">5 分钟</option><option value="600">10 分钟</option></select></label><button type="button" data-tool="start">开启自动刷新</button><button type="button" data-tool="stop" disabled>停止自动刷新</button><output aria-live="off">未开启</output></div><button type="button" data-tool="copy">⧉ 复制标题及链接</button><textarea aria-label="手动复制标题及链接" readonly hidden></textarea><button type="button" data-tool="capture">▣ 网页长截图</button><div class="tool-detail" data-detail="capture" hidden><label>本地长图（已加载内容；部分跨域图片可能缺失）</label><button type="button" data-tool="makecapture">生成长图 PNG</button><a data-tool="savecapture" hidden>保存长图 PNG</a></div><button type="button" data-tool="images">▧ 网页图片提取</button><div class="tool-detail" data-detail="images" hidden><button type="button" data-tool="scanimages">重新提取</button><button type="button" data-tool="copyimages">复制图片链接</button><label class="image-count"></label><div class="image-list"></div></div><button type="button" data-tool="scroll">↓ 页面自动滚动</button><div class="tool-detail" data-detail="scroll" hidden><label>速度（像素/秒）<input type="range" min="20" max="300" step="10" value="80" aria-label="滚动速度"></label><output class="scroll-speed">80 px/s</output><button type="button" data-tool="scrollstart">开始滚动</button><button type="button" data-tool="scrollstop" disabled>停止滚动</button></div><p class="hint tool-status" aria-live="polite"></p></div><p class="hint" aria-live="polite">点击后使用当前关键词搜索</p></section>`;
     const toggle=root.querySelector('.toggle'), panel=root.querySelector('.panel'), query=root.querySelector('.query'), nav=root.querySelector('nav');
     const links=new Map(), categoryButtons=[];
     const copyQuery=root.querySelector('.copy-query');
-    const hint=root.querySelector('.hint');
+    const hint=root.querySelector('section > p.hint:last-child');
     const aiHint='携带关键词跳转；若未自动填入，请先复制再粘贴。可能需要登录。';
     let activeGroup=0;
     const tools=root.querySelector('.tools'), status=tools.querySelector('.tool-status');
@@ -5449,6 +5358,36 @@ module.exports = QRCode;
     findTool('copy').addEventListener('click',async()=>{const value=document.title+'\n'+location.href;let copied=false;manual.hidden=true;try{await navigator.clipboard.writeText(value);copied=true;}catch{}if(!copied){manual.value=value;manual.hidden=false;manual.focus();manual.select();try{copied=document.execCommand('copy');}catch{}if(copied)manual.hidden=true;}status.textContent=copied?'已复制页面标题及链接。':'请手动复制下方内容。';});
     window.addEventListener('pagehide',()=>{if(refreshTimer!==null)clearInterval(refreshTimer);refreshTimer=null;});
     window.addEventListener('pageshow',()=>{if(refreshState&&refreshTimer===null){refreshState.due=Date.now()+refreshState.seconds*1000;armRefresh(refreshState);}});
+
+
+    // V2.4.2: local-only page utilities. No extra host permissions.
+    let toolPageURL=location.href, captureURL='', imageURLs=[], scrollFrame=0, scrollRunning=false, scrollLast=0, scrollFraction=0;
+    const captureLink=findTool('savecapture'), speed=tools.querySelector('input[type=range]');
+    function stopScroll(){scrollRunning=false;cancelAnimationFrame(scrollFrame);scrollFrame=0;findTool('scrollstart').disabled=false;findTool('scrollstop').disabled=true;}
+    function scrollTick(now){if(!scrollRunning)return;if(document.hidden){stopScroll();return;}const el=document.scrollingElement||document.documentElement;if(el.scrollTop+el.clientHeight>=el.scrollHeight-2){stopScroll();status.textContent='已到页面底部。';return;}if(scrollLast){scrollFraction+=Math.min(100,now-scrollLast)*Number(speed.value)/1000;const step=Math.floor(scrollFraction);if(step){el.scrollTop+=step;scrollFraction-=step;}}scrollLast=now;scrollFrame=requestAnimationFrame(scrollTick);}
+    speed.addEventListener('input',()=>{tools.querySelector('.scroll-speed').textContent=speed.value+' px/s';});
+    findTool('scroll').addEventListener('click',()=>{detail('scroll').hidden=!detail('scroll').hidden;});
+    findTool('scrollstart').addEventListener('click',()=>{if(scrollRunning)return;scrollRunning=true;scrollLast=0;scrollFraction=0;findTool('scrollstart').disabled=true;findTool('scrollstop').disabled=false;scrollFrame=requestAnimationFrame(scrollTick);status.textContent='自动滚动已开启；手动滚动、切换标签或 Esc 可停止。';});
+    findTool('scrollstop').addEventListener('click',()=>{stopScroll();status.textContent='已停止自动滚动。';});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)stopScroll();});
+    for(const event of ['wheel','touchstart'])document.addEventListener(event,e=>{if(scrollRunning&&!e.composedPath().includes(host))stopScroll();},{passive:true});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape')stopScroll();});
+    function collectImages(){const urls=new Set();function add(value){try{const u=new URL(value,location.href);if(['http:','https:','data:','blob:'].includes(u.protocol)&&value)urls.add(u.href);}catch{}}
+      for(const img of document.images){if(img.closest('#ac-search-switcher'))continue;const r=img.getBoundingClientRect();if(r.width<16||r.height<16||getComputedStyle(img).visibility==='hidden'||!img.getClientRects().length)continue;add(img.currentSrc||img.src);}
+      for(const el of Array.from(document.querySelectorAll('body *')).slice(0,12000)){if(!el.getClientRects().length)continue;const r=el.getBoundingClientRect();if(r.width<32||r.height<32)continue;const bg=getComputedStyle(el).backgroundImage;for(const m of bg.matchAll(/url\(["']?(.*?)["']?\)/g))add(m[1]);}
+      imageURLs=Array.from(urls);const list=tools.querySelector('.image-list');list.replaceChildren();for(const url of imageURLs.slice(0,200)){const item=document.createElement('div'), a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.textContent='打开原图';const img=document.createElement('img');img.loading='lazy';img.referrerPolicy='no-referrer';img.src=url;img.alt='图片预览';item.append(img,a);list.append(item);}tools.querySelector('.image-count').textContent='共 '+imageURLs.length+' 张，预览最多 200 张';status.textContent='已提取当前已加载的图片链接。';}
+    findTool('images').addEventListener('click',()=>{detail('images').hidden=!detail('images').hidden;if(!detail('images').hidden)collectImages();});
+    findTool('scanimages').addEventListener('click',collectImages);
+    findTool('copyimages').addEventListener('click',async()=>{if(!imageURLs.length){status.textContent='未找到图片。';return;}const text=imageURLs.join('\n');try{await navigator.clipboard.writeText(text);status.textContent='已复制图片链接。';}catch{manual.value=text;manual.hidden=false;manual.focus();manual.select();status.textContent='请手动复制图片链接。';}});
+    function embeddedImage(img){try{if(!img.complete||!img.naturalWidth)return '';const c=document.createElement('canvas'), scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));c.width=Math.max(1,Math.round(img.naturalWidth*scale));c.height=Math.max(1,Math.round(img.naturalHeight*scale));c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/png');}catch{return '';}}
+    async function makeLongCapture(){const button=findTool('makecapture');button.disabled=true;captureLink.hidden=true;status.textContent='正在本地生成长图…';if(captureURL){URL.revokeObjectURL(captureURL);captureURL='';}try{
+      const el=document.scrollingElement||document.documentElement,w=Math.max(1,document.documentElement.clientWidth),h=Math.max(1,el.scrollHeight);const scale=Math.min(1,8192/w,16384/h,Math.sqrt(24000000/(w*h)));if(scale<0.2)throw Error('页面过长，请使用浏览器原生整页截图。');let count=0,missing=0;
+      function clone(node){if(node.nodeType===3)return document.createTextNode(node.nodeValue);if(node.nodeType!==1)return null;if(++count>12000)throw Error('页面节点过多，请使用浏览器原生整页截图。');if(node===host||node.matches('script,style,link,iframe,object,embed,noscript,video,audio,canvas,svg'))return null;const cs=getComputedStyle(node);if(cs.display==='none'||cs.visibility==='hidden'||cs.position==='fixed'||cs.position==='sticky')return null;
+        const out=document.createElementNS('http://www.w3.org/1999/xhtml',node.tagName.toLowerCase());for(const prop of cs){let value=cs.getPropertyValue(prop);if(/url\(/i.test(value))value='none';try{out.style.setProperty(prop,value);}catch{}}out.style.setProperty('animation','none');out.style.setProperty('transition','none');out.style.setProperty('content-visibility','visible');if(node.tagName==='IMG'){const data=embeddedImage(node);if(data)out.setAttribute('src',data);else{missing++;out.setAttribute('alt',node.alt||'图片不可嵌入');}}else if(node.tagName==='INPUT'||node.tagName==='TEXTAREA'){out.textContent=node.value||'';}else for(const child of node.childNodes){const c=clone(child);if(c)out.append(c);}return out;}
+      const body=clone(document.body);if(!body)throw Error('无法读取页面');body.style.setProperty('margin','0');body.style.setProperty('width',w+'px');body.style.setProperty('height','auto');body.style.setProperty('overflow','visible');const xml=new XMLSerializer().serializeToString(body);const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><foreignObject width="100%" height="100%">'+xml+'</foreignObject></svg>';const img=new Image();await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('渲染超时')),15000);img.onload=()=>{clearTimeout(timer);resolve();};img.onerror=()=>{clearTimeout(timer);reject(Error('浏览器不支持本地页面渲染'));};img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});const c=document.createElement('canvas');c.width=Math.max(1,Math.floor(w*scale));c.height=Math.max(1,Math.floor(h*scale));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);const blob=await new Promise((resolve,reject)=>{try{c.toBlob(b=>b?resolve(b):reject(Error('PNG 编码失败')),'image/png');}catch(e){reject(e);}});captureURL=URL.createObjectURL(blob);captureLink.href=captureURL;captureLink.download='webpage-long.png';captureLink.hidden=false;status.textContent='已生成 '+c.width+' × '+c.height+' 长图'+(missing?'；'+missing+' 张图片无法嵌入':'')+'。部分网页样式可能有差异。';
+      }catch(e){status.textContent='长图生成失败：'+(e.message||e)+'。可使用 Edge 网页捕获或浏览器整页截图。';}finally{button.disabled=false;}}
+    findTool('capture').addEventListener('click',()=>{detail('capture').hidden=!detail('capture').hidden;});findTool('makecapture').addEventListener('click',makeLongCapture);
+    window.addEventListener('pagehide',()=>{stopScroll();if(captureURL)URL.revokeObjectURL(captureURL);captureURL='';captureLink.hidden=true;});
 
     const categories=root.querySelector('.categories');
     function selectGroup(index){
@@ -5503,13 +5442,14 @@ module.exports = QRCode;
     const wide=matchMedia('(min-width: 1240px)');
     function compact(){return acMobile||!wide.matches||!['baidu','google','bing','duck'].includes(CONST.options.siteName)||Number(CONST.curConfig.adsStyleMode)!==2||!CONST.curConfig.adsStyleEnable;}
     function update(){
+      if(toolPageURL!==location.href){stopScroll();toolPageURL=location.href;if(captureURL)URL.revokeObjectURL(captureURL);captureURL='';captureLink.hidden=true;imageURLs=[];tools.querySelector('.image-list').replaceChildren();detail('images').hidden=true;}
       syncRefresh();if(qrURL&&qrURL!==location.href){detail('qr').hidden=true;qrURL='';} 
       const value=readQuery(), site=CONST.options.siteName, small=compact(), dark=!!CONST.curConfig.isDarkModeEnable;
       const enabled=CONST.curConfig.searchSwitcherEnable!==false;
       const signature=JSON.stringify([value,site,small,dark,enabled,location.href]);
       if(signature===lastSignature)return;lastSignature=signature;
       host.hidden=!enabled||!value;host.toggleAttribute('data-compact',small);host.toggleAttribute('data-dark',dark);
-      if(!value||!enabled){if(refreshState)stopRefresh();setOpen(false);return;}
+      if(!value||!enabled){stopScroll();if(refreshState)stopRefresh();setOpen(false);return;}
       query.textContent=value;query.title=value;
       for(const engine of engines){const a=links.get(engine.id), active=engine.id===site;a.querySelector('.current').hidden=!active;if(active){a.removeAttribute('href');a.setAttribute('aria-current','page');a.setAttribute('aria-disabled','true');a.tabIndex=-1;}else{a.href=destination(engine,value);a.removeAttribute('aria-current');a.removeAttribute('aria-disabled');a.removeAttribute('tabindex');}}
       if(!userToggled)setOpen(!small);
