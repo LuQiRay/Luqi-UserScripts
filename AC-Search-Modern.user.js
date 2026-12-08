@@ -11,7 +11,7 @@
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-end
-// @version  2.0
+// @version  2.1
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
 // @updateURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
 // @connect    baidu.com
@@ -388,6 +388,7 @@
 // @grant    GM_addValueChangeListener
 // @grant    unsafeWindow
 // @namespace 1353464539@qq.com
+// @notes      2.1: 百度桌面深度净化，隐藏右栏及独立相关搜索，保留其他搜索功能。
 // @notes      1.10: 搜索快捷栏扩展为四分类、24 个入口。
 // @notes      1.9: 新增左侧搜索引擎快捷切换，保留当前关键词，手机折叠入口。
 // @notes      1.8: 恢复百度移动端自动翻页、跨域兜底与追加结果二次净化。
@@ -1358,6 +1359,7 @@
           isDarkModeEnable: false,
           modernStyleEnable: true, // 极简卡片
           searchSwitcherEnable: true, // 左侧搜索引擎快捷栏
+          desktopBaiduHideFeed: true, // 百度桌面：隐藏右侧信息流和独立搜索推荐
           mobileBaiduHideAI: false, // 可选：隐藏百度移动端 AI 摘要
           mobileBaiduHideRecommendations: true, // 隐藏大家还在搜、相关搜索推荐
           mobileBaiduHideMedia: true, // 隐藏推荐视频、笔记及百科内嵌视频轮播
@@ -1928,6 +1930,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
         ['appearance', 'isCounterEnable', '结果编号', '显示搜索结果序号'],
         ['appearance', 'isRightDisplayEnable', '右侧信息栏', '居中时仅在有足够空间的宽屏显示'],
         ['features', 'isAdsEnable', '广告过滤', '移除已识别的搜索广告及百度移动端 App 推广'],
+        ...(!acMobile && CONST.options.siteName === 'baidu' ? [['features','desktopBaiduHideFeed','百度桌面深度净化','隐藏整个右侧信息栏、热搜、推广及独立相关搜索；优先于右侧信息栏设置']] : []),
         ...(acMobile && CONST.options.siteName === 'baidu' ? [['features','mobileBaiduHideAI','隐藏百度 AI 摘要','可选，不属于广告过滤'],['features','mobileBaiduHideRecommendations','隐藏搜索推荐','隐藏大家还在搜及内嵌推荐'],['features','mobileBaiduHideMedia','隐藏视频与笔记推荐','隐藏独立视频、笔记及百科视频轮播，保留词条正文']] : []),
         ['features', 'isRedirectEnable', '链接直达', '尽量还原目标网址'],
         ['features', 'isBlockEnable', '域名拦截', '使用下方的屏蔽规则'],
@@ -1948,7 +1951,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       if (acMobile) $('.intro').textContent='点击结果下方的屏蔽按钮即可屏蔽网站；屏蔽后可撤销，或在规则页管理。';
       const names = { baidu:'百度', google:'Google', bing:'Bing', duck:'DuckDuckGo', haosou:'360 搜索', baidu_xueshu:'百度学术', google_scholar:'Google 学术' };
       const siteKey = engine === 'google_scholar' ? 'google' : engine === 'baidu_xueshu' ? 'baidu' : engine;
-      $('#engine').textContent = (names[engine] || engine) + ' · V1.10 · LuQi UserScripts' + (acMobile && acMobileEngines.includes(engine) ? ' · 移动端' : '');
+      $('#engine').textContent = (names[engine] || engine) + ' · V2.1 · LuQi UserScripts' + (acMobile && acMobileEngines.includes(engine) ? ' · 移动端' : '');
       $('#advanced').href = CONST.openSeetingsUrl || 'https://ac-baidu.tujidu.com/pages/custom/#' + engine;
       function countRules() { $('#count').textContent = $('#rules').value.split(/\r?\n/).filter(x => x.trim()).length + ' 条'; }
       let toastTimer, toastAction;
@@ -2013,6 +2016,9 @@ button.ac-modern-reveal[hidden]{display:none!important;}
           $('#isRightDisplayEnable').disabled = true; $('#isRightDisplayEnable').checked = false;
           $('#isRightDisplayEnable').closest('.setting').querySelector('small').textContent='移动端保留原生信息区域';
           $('#isDarkModeEnable').closest('.setting').querySelector('small').textContent='移动端启用轻量卡片暗色样式';
+        }
+        if (!acMobile && engine === 'baidu') {
+          $('#isRightDisplayEnable').closest('.setting').querySelector('small').textContent='关闭百度桌面深度净化后，可恢复右侧信息栏；宽屏居中时显示';
         }
         $('#rules').value = CONST.blockRuleList.join('\n'); countRules();
         $('.error').textContent = ''; updateSummary(); if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open','');
@@ -3216,11 +3222,40 @@ button.ac-modern-reveal[hidden]{display:none!important;}
   const PageBlockFunc = new PageBlockClass()
 
   // V1.4: self-contained desktop center layout; no Less or external CSS needed.
+  // V2.1: scope to Baidu desktop web results. Hide modules reversibly with CSS,
+  // including dynamically inserted right-rail descendants, without touching rich organic cards.
+  function updateDesktopBaiduFeed() {
+    const body = document.body;
+    if (!body) return false;
+    const params = new URLSearchParams(location.search);
+    const enabled = !acMobile && CONST.options.siteName === 'baidu' &&
+      CONST.curConfig.desktopBaiduHideFeed !== false &&
+      (/^\/(?:[a-zA-Z][a-zA-Z0-9_]*=[^/]+\/)*s\/?$/.test(location.pathname) || !!document.querySelector('#content_left')) &&
+      (params.has('wd') || params.has('word') || !!document.querySelector('#content_left')) && params.get('tn') !== 'news';
+    if (enabled && !document.querySelector('style.AC-DesktopBaiduFeed')) {
+      MyApi.addStyle(`
+/* Higher specificity than the wide-screen sidebar restoration rule. */
+html body[data-ac-baidu-desktop-clean] #container #content_right,
+html body[data-ac-baidu-desktop-clean] #content_right,
+html body[data-ac-baidu-desktop-clean] #con-right-bottom,
+html body[data-ac-baidu-desktop-clean] #container > [tpl="app/rs"],
+html body[data-ac-baidu-desktop-clean] #container > #rs,
+html body[data-ac-baidu-desktop-clean] #container > #rs_new,
+html body[data-ac-baidu-desktop-clean] #content_left > :is([tpl="recommend_list"],[tpl="recommend_list_san"],[tpl="app/rs"],#rs,#rs_new),
+html body[data-ac-baidu-desktop-clean] #content_left > #double > :is([tpl="recommend_list"],[tpl="recommend_list_san"],[tpl="app/rs"],#rs,#rs_new),
+html body[data-ac-baidu-desktop-clean] #content_bottom :is([tpl="app/rs"],#rs,#rs_new) {display:none!important;}
+`, 'AC-DesktopBaiduFeed');
+    }
+    if (body.hasAttribute('data-ac-baidu-desktop-clean') !== enabled) body.toggleAttribute('data-ac-baidu-desktop-clean',enabled);
+    return enabled;
+  }
+
   function updateDesktopCenter() {
     const body = document.body;
     if (!body) return;
     const engine = CONST.options.siteName;
     const cfg = CONST.curConfig;
+    const hideBaiduFeed = updateDesktopBaiduFeed();
     const params = new URLSearchParams(location.search);
     const isSearch = engine === 'google' ? location.pathname === '/search' && params.has('q') && !params.has('tbm') && (!params.has('udm') || ['14','web'].includes(params.get('udm'))) :
       engine === 'bing' ? location.pathname === '/search' && params.has('q') :
@@ -3284,7 +3319,7 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
 `, 'AC-DesktopCenter');
     }
     if (body.getAttribute('data-ac-desktop-center') !== engine) body.setAttribute('data-ac-desktop-center', engine);
-    const side = cfg.isRightDisplayEnable ? '1' : '0';
+    const side = cfg.isRightDisplayEnable && !hideBaiduFeed ? '1' : '0';
     if (body.getAttribute('data-ac-center-sidebar') !== side) body.setAttribute('data-ac-center-sidebar', side);
   }
 
@@ -3900,7 +3935,7 @@ body.ac-mobile.ac-mobile-dark.ac-modern-theme [data-ac-mobile-card] :is(p,cite,.
       }
 
       // 双列模式下，自动禁用右侧栏
-      if (!CONST.curConfig.isRightDisplayEnable || CONST.curConfig.adsStyleMode >= 3) {
+      if (!CONST.curConfig.isRightDisplayEnable || CONST.curConfig.adsStyleMode >= 3 || updateDesktopBaiduFeed()) {
         document.body.classList.remove("showRight")
       } else {
         if (!document.body.classList.contains('showRight')) {
