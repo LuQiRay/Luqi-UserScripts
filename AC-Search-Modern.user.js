@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name    AC-baidu-重定向优化百度搜狗谷歌必应搜索_favicon_双列
+// @name    搜索净化
 // @name:en    AC-baidu-google_sogou_bing_RedirectRemove_favicon_adaway_TwoLine
-// @name:zh    AC-baidu-重定向优化百度搜狗谷歌必应搜索_favicon_双列
+// @name:zh    搜索净化
 // @name:ja    AC-baidu-重定向最適化Baiduの搜狗のGoogleのBing検索結果のリダイレクト除去+favicon
 // @description  1.繞過百度、搜狗、谷歌、好搜搜索結果中的自己的跳轉鏈接，直接訪問原始網頁-反正都能看懂 2.新增自定义网站拦截功能 3添加Favicon显示 4.页面CSS 5.添加计数 6.开关选择以上功能 7.自动翻页功能
 // @description:en  1.bypass the redirect link at baidu\sogou\google\haosou; 2.remove ads at baidu; 3.add Favicon for each website; 4.render your own style; 5.counter; 6.Switch to handle all 7.Auto Pager
@@ -11,7 +11,7 @@
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-start
-// @version    27.20.1
+// @version    1.1
 // @homepageURL  https://github.com/LuQiRay/Luqi-UserScripts
 // @supportURL   https://github.com/LuQiRay/Luqi-UserScripts/issues
 // @updateURL    https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
@@ -49,13 +49,8 @@
 // @exclude    https://*.zhidao.baidu.com/*
 // @exclude    https://www.baidu.com/img/*
 // @exclude    https://lens.google.com/*
-// @supportURL  https://joinqq.90dao.com
-// @home-url   https://greasyfork.org/zh-TW/scripts/14178
-// @home-url2  https://github.com/langren1353/GM_script
-// @homepageURL  https://greasyfork.org/zh-TW/scripts/14178
 // @copyright  2015-2026, AC
 // @lastmodified  2026-06-18
-// @feedback-url  https://github.com/langren1353/GM_script
 // @note    2026.06-18-V27.20 修复百度错位的问题
 // @note    2026.01-06-V27.19 修复百度、谷歌、必应的一些bug，增加页面加载动画，优化页面资源占用，避免大量的资源占用
 // @note    2025.10-22-V27.18 修复谷歌、百度在不同缩放屏幕下导致的错位问题
