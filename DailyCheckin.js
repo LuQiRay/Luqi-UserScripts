@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         每日签到集合 · 陆柒
 // @namespace    Luqi.DailyCheckin
-// @version      1.1.0
-// @description  WorkBuddy、V2EX、WPS 灵犀后台签到集合，独立登录诊断与统一飞书/浏览器通知
+// @version      1.2.0
+// @description  WorkBuddy、V2EX、WPS 灵犀后台签到集合，WorkBuddy 剩余积分、独立登录诊断与飞书卡片通知
 // @author       陆柒（集合整合）；WorkBuddy 原作者 kfcsiko；WPS 灵犀原作者 tfsn20 (MIT)
 // @crontab      * 8-23 once * *
 // @grant        GM_xmlhttpRequest
@@ -77,6 +77,12 @@ Config:
         type: text
         password: true
         default: ""
+    FeishuStyle:
+        title: 飞书消息样式
+        description: 卡片按平台分区展示；如机器人不接受卡片，可改为纯文本。
+        type: select
+        default: 卡片
+        values: [卡片, 纯文本]
     feishu_secret:
         title: 飞书机器人签名密钥
         description: 若机器人开启签名校验，填写密钥；未开启则留空
@@ -196,8 +202,26 @@ function pushToWeWork(title, content) {
   });
 }
 
+// 卡片使用飞书经典卡片结构；动态文本使用 plain_text，避免解释为 Markdown 或 @ 指令。
+function beijingTime() {
+  return new Date(Date.now()+8*3600000).toISOString().slice(0,19).replace("T"," ") + "（北京时间）";
+}
+function feishuCard(title, content, meta) {
+  const div = text => ({tag:"div",text:{tag:"plain_text",content:String(text)}});
+  const rows = meta && Array.isArray(meta.rows) ? meta.rows : [];
+  const elements = [div(meta?.summary || content)];
+  for (const row of rows) {
+    elements.push({tag:"hr"});
+    // 分平台标题与字段，状态用文字而非仅颜色区分。
+    elements.push({tag:"div",text:{tag:"lark_md",content:`**${STATE_LABEL[row.state] || row.state} · ${row.name}**`}});
+    elements.push(div(row.message));
+  }
+  elements.push({tag:"hr"},div("执行时间：" + (meta?.time || beijingTime()) + "\nLuQI · v1.2.0"));
+  return {msg_type:"interactive",card:{config:{wide_screen_mode:true},header:{template:meta?.failed ? "orange" : meta?.test || meta?.diagnostic ? "blue" : "green",title:{tag:"plain_text",content:title}},elements}};
+}
+
 // 飞书自定义机器人：签名为 HMAC-SHA256(key=timestamp + "\n" + secret, message=空字节)，再 Base64。
-async function pushToFeishu(title, content) {
+async function pushToFeishu(title, content, meta) {
   try {
     const webhook = getConfig("feishu_webhook", "").trim();
     if (!webhook) { log("飞书：未填写 Webhook，跳过", "warn"); return false; }
@@ -206,10 +230,9 @@ async function pushToFeishu(title, content) {
       log("飞书 Webhook 格式错误，请填写完整的官方机器人地址", "warn");
       return false;
     }
-    const payload = {
-      msg_type: "text",
-      content: { text: `${title}\n${content}`.trim() }
-    };
+    const plain = {msg_type:"text",content:{text:`${title}\n${content}`.trim()}};
+    const useCard = getConfig("FeishuStyle","卡片",["卡片","纯文本"]) === "卡片";
+    const payload = useCard ? feishuCard(title, content, meta) : plain;
     const secret = getConfig("feishu_secret", "").trim();
     if (secret) {
       if (typeof crypto === "undefined" || !crypto.subtle) {
@@ -225,36 +248,31 @@ async function pushToFeishu(title, content) {
       payload.timestamp = timestamp;
       payload.sign = btoa(String.fromCharCode(...new Uint8Array(digest)));
     }
-    return await new Promise((resolve) => {
-      GM_xmlhttpRequest({
-        method: "POST",
-        url: webhook,
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-        data: JSON.stringify(payload),
-        anonymous: true,
-        timeout: 15000,
-        onload: function(resp) {
-          try {
-            const json = JSON.parse(resp.responseText);
-            const code = json.code !== undefined ? json.code : json.StatusCode;
-            if (resp.status >= 200 && resp.status < 300 && code === 0) {
-              log("飞书推送成功: " + title);
-              resolve(true);
-            } else {
-              const hints = {19021: "签名密钥或系统时间错误", 19022: "IP 白名单限制", 19024: "消息不包含机器人要求的关键词", 9499: "请求格式错误", 11232: "请求频率受限"};
-              log("飞书推送失败: HTTP " + resp.status + " code=" + (typeof code === "number" ? code : "未知") + (hints[code] ? "，" + hints[code] : "，请检查机器人安全设置"), "warn");
-              resolve(false);
-            }
-          } catch (e) {
-            log("飞书响应解析失败: HTTP " + resp.status, "warn");
-            resolve(false);
-          }
+    const send = message => new Promise(resolve => {
+      const signed = {...message};
+      if (payload.timestamp) {signed.timestamp=payload.timestamp; signed.sign=payload.sign;}
+      try { GM_xmlhttpRequest({
+        method:"POST",url:webhook,headers:{"Content-Type":"application/json; charset=utf-8"},
+        data:JSON.stringify(signed),anonymous:true,timeout:15000,
+        onload:resp=>{
+          let code=null;
+          try {const j=JSON.parse(resp.responseText);code=j.code ?? j.StatusCode ?? null;} catch (_) {}
+          const ok=resp.status>=200&&resp.status<300&&[0,"0"].includes(code);
+          log(ok?"飞书推送成功: "+title:`飞书推送失败: HTTP ${resp.status} code=${typeof code==="number" || /^\d+$/.test(String(code))?code:"未知"}`,ok?"info":"warn");
+          resolve({ok,code});
         },
-        onerror: () => { log("飞书推送网络错误", "warn"); resolve(false); },
-        ontimeout: () => { log("飞书推送超时", "warn"); resolve(false); },
-        onabort: () => { log("飞书推送已中止", "warn"); resolve(false); }
-      });
+        onerror:()=>{log("飞书推送网络错误","warn");resolve({ok:false});},
+        ontimeout:()=>{log("飞书推送超时","warn");resolve({ok:false});},
+        onabort:()=>resolve({ok:false})
+      }); }catch(_){resolve({ok:false});}
     });
+    const first=await send(payload);
+    // 仅在服务端明确拒绝消息格式时降级；网络超时可能已投递，不重复推送。
+    if(useCard&&!first.ok&&[9499,"9499"].includes(first.code)) {
+      log("飞书卡片格式被拒绝，尝试纯文本","warn");
+      return (await send(plain)).ok;
+    }
+    return first.ok;
   } catch (e) {
     // 不记录 Webhook 或密钥，且推送异常不影响签到结果。
     log("飞书推送异常，请检查机器人配置与脚本环境", "warn");
@@ -273,7 +291,7 @@ function browserNotice(title, text) {
   }
 }
 
-async function notifyWithPush(title, text, isError = false, test = false) {
+async function notifyWithPush(title, text, isError = false, test = false, meta = null) {
   const notice = getConfig("Notice", "总是", ["总是", "仅失败时", "关闭"]);
   const pushCondition = getConfig("PushCondition", "总是", ["总是", "仅失败时", "关闭"]);
   const show = test || notice === "总是" || (notice === "仅失败时" && isError);
@@ -283,7 +301,7 @@ async function notifyWithPush(title, text, isError = false, test = false) {
   else log("浏览器通知：按配置跳过");
   if (!push) { log("机器人推送：按配置跳过"); return; }
   const jobs = [];
-  if (getConfig("feishu_webhook", "")) jobs.push(["飞书", () => pushToFeishu(title, text)]);
+  if (getConfig("feishu_webhook", "")) jobs.push(["飞书", () => pushToFeishu(title, text, meta)]);
   else log("飞书：未填写 Webhook，跳过", "warn");
   if (!test) {
     if (getConfig("meow_id", "")) jobs.push(["喵推送", () => pushToMeow(title, text)]);
@@ -297,13 +315,13 @@ async function notifyWithPush(title, text, isError = false, test = false) {
   return results;
 }
 
-async function notify(title, text, isError) {
+async function notify(title, text, isError, meta) {
   // 通知故障不应影响签到结果。
-  try { return await notifyWithPush(title, text, !!isError); }
+  try { return await notifyWithPush(title, text, !!isError, false, meta); }
   catch (e) { log("通知流程异常，请检查脚本猫运行环境", "warn"); }
 }
 
-function post(path, timeout) {
+function post(path, timeout, extraHeaders = {}) {
   return new Promise(function (resolve) {
     GM_xmlhttpRequest({
       method: "POST",
@@ -311,6 +329,7 @@ function post(path, timeout) {
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
+        ...extraHeaders,
       },
       data: "{}",
       timeout: timeout || 20000,
@@ -381,8 +400,35 @@ function isAlreadyText(s) {
 
 // ===== 站点模块：统一返回 { state, message } =====
 function result(state, message) { return { state, message }; }
+// 账户总剩余积分与活动累计积分是不同口径，仅使用余额接口的 TotalCredits。
+const WORKBUDDY_BALANCE_PATH = "/billing/meter/get-user-resource-summary";
+function formatBalance(value) {
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  const str = String(value).trim();
+  if (!/^\d+(?:\.\d+)?$/.test(str)) return null;
+  // 服务端可能返回长小数字符串；按两位小数四舍五入，避免二进制浮点误差。
+  const [whole, fraction = ""] = str.split(".");
+  if (whole.length > 40 || fraction.length > 100) return null;
+  let cents = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
+  if (Number(fraction[2] || 0) >= 5) cents += 1n;
+  const integer = (cents / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const decimals = (cents % 100n).toString().padStart(2, "0").replace(/0+$/, "");
+  return integer + (decimals ? "." + decimals : "");
+}
+async function workBuddyBalance() {
+  try {
+    const r = await post(WORKBUDDY_BALANCE_PATH, 12000, {"X-Client-Platform":"web"});
+    log(`WorkBuddy 余额查询：HTTP ${r.status}`);
+    if (r.status < 200 || r.status >= 300 || !r.body || (r.body.code != null && ![0,"0"].includes(r.body.code))) return null;
+    return formatBalance(r.body.data?.TotalCredits);
+  } catch (_) { log("WorkBuddy 余额查询异常，签到结果不变", "warn"); return null; }
+}
 function workBuddyInfo(st) {
-  return (st.streakDays ? `，连续 ${st.streakDays} 天` : "");
+  return st.streakDays ? `\n连续签到：${st.streakDays} 天` : "";
+}
+async function workBuddyResult(state, message) {
+  const balance = await workBuddyBalance();
+  return result(state, message + "\n剩余积分：" + (balance === null ? "暂未获取" : balance + " 积分"));
 }
 async function checkWorkBuddy(diagnostic = false) {
   let st = null;
@@ -397,8 +443,8 @@ async function checkWorkBuddy(diagnostic = false) {
     }
   }
   if (!st) return result("failed", "状态查询失败，请查看日志");
-  if (diagnostic) return result("ready", "登录状态有效；" + (st.todayCheckedIn ? "今日已领取" : "今日待领取") + workBuddyInfo(st));
-  if (st.todayCheckedIn) return result("already", "今日已领取" + workBuddyInfo(st));
+  if (diagnostic) return workBuddyResult("ready", "登录状态有效；" + (st.todayCheckedIn ? "今日已领取" : "今日待领取") + workBuddyInfo(st));
+  if (st.todayCheckedIn) return workBuddyResult("already", "今日已领取" + (st.todayCredit ? `\n今日奖励：+${st.todayCredit} 积分` : "") + workBuddyInfo(st));
   for (const path of CLAIM_PATHS) {
     const r = await post(path);
     log(`WorkBuddy 领取 ${path}: HTTP ${r.status}`);
@@ -406,10 +452,11 @@ async function checkWorkBuddy(diagnostic = false) {
     if ([0,404].includes(r.status)) continue;
     const c = readClaim(r);
     if (r.status >= 200 && r.status < 300 && c.code === 0) {
-      const credit = c.credit || st.dailyCredit || st.todayCredit;
-      return result("success", "领取成功" + (credit ? `，+${credit} 积分` : "（积分数未返回）") + workBuddyInfo(c.streakDays ? c : st) + (c.isStreakDay ? "（连续领取奖励日）" : ""));
+      const raw = r.body.data && typeof r.body.data === "object" ? r.body.data : r.body;
+      const actual = formatBalance(raw.credit);
+      return workBuddyResult("success", "领取成功\n本次奖励：" + (actual === null ? "接口未返回" : `+${actual} 积分`) + workBuddyInfo(c.streakDays ? c : st) + (c.isStreakDay ? "\n连续领取奖励日" : ""));
     }
-    if (isAlreadyText(c.msg)) return result("already", "服务端提示已领取");
+    if (isAlreadyText(c.msg)) return workBuddyResult("already", "服务端提示已领取" + workBuddyInfo(st));
     return result("failed", `领取未成功（HTTP ${r.status}，code=${typeof c.code === "number" ? c.code : "未知"}）`);
   }
   return result("failed", "领取接口不可用");
@@ -461,7 +508,7 @@ function v2Parse(r) {
   const done=/每日登录奖励已(?:领取|发放)|已成功领取每日登录奖励|今天的登录奖励已经领取过了/.test(text);
   return {state:done?"already":token?"ready":"unknown",token:token&&token[1],streak:streak&&streak[1],reward:reward&&reward[1]};
 }
-function v2Info(p){return p.streak?`，连续 ${p.streak} 天`:"";}
+function v2Info(p){return p.streak?`\n连续签到：${p.streak} 天`:"";}
 function v2Failure(p){return result(p.state==="login"?"login":p.state==="blocked"?"blocked":"failed",(p.state==="login"?"未取得登录会话，请在当前浏览器登录并确认域名":p.message||"未识别领取入口或已签到标记，请核对网页")+"\n"+v2Daily());}
 async function checkV2EX(diagnostic=false){
   const first=v2Parse(await v2Get(v2Daily()));
@@ -470,7 +517,7 @@ async function checkV2EX(diagnostic=false){
   if(first.state!=="ready")return v2Failure(first);
   const redeem=v2Parse(await v2Get(v2Origin()+"/mission/daily/redeem?once="+first.token));
   if(["login","blocked"].includes(redeem.state))return v2Failure(redeem);
-  if(redeem.state==="already")return result("success","领取已确认"+(redeem.reward?`，+${redeem.reward} 铜币`:"（铜币数未返回）")+v2Info(redeem));
+  if(redeem.state==="already")return result("success","领取已确认\n本次奖励："+(redeem.reward?`+${redeem.reward} 铜币`:"接口未返回")+v2Info(redeem));
   const verify=v2Parse(await v2Get(v2Daily()));
   if(verify.state==="already")return result("success","领取已确认（铜币数未返回）"+v2Info(verify));
   return v2Failure(verify);
@@ -516,7 +563,7 @@ async function checkWPS(diagnostic=false) {
   // 仅在有稳定账号标识时使用本地缓存，防止切换账号后误跳过。
   const cacheKey=account==null || account==="" ? null : "WPS.lastCheckin."+encodeURIComponent(String(account));
   const day=wpsDate();
-  if(cacheKey) {try {if(GM_getValue(cacheKey,"")===day) return result("already","今日已签到（本地成功记录）");} catch(e) {log("WPS 缓存读取失败", "warn");}}
+  if(cacheKey) {try {if(GM_getValue(cacheKey,"")===day) return result("already","今日已签到（本地成功记录）"+(balanceValid?"\n当前算力余额："+wpsNumber(balanceProbe.body.data.total_balance):""));} catch(e) {log("WPS 缓存读取失败", "warn");}}
   const claim=await wpsRequest("POST",WPS_ORIGIN+"/api/public/v1/tasks/daily_check_in/claim");
   log("WPS 领取：HTTP "+claim.status);
   if(wpsLoginError(claim)) return result("login","领取时登录失效，请重新登录 WPS 网页端\n"+WPS_ORIGIN+"/");
@@ -524,14 +571,14 @@ async function checkWPS(diagnostic=false) {
   const mark=()=>{if(cacheKey) {try {GM_setValue(cacheKey,day);} catch(e) {log("WPS 缓存保存失败", "warn");}}};
   if(!wpsOk(claim)) {
     const msg=String(claim.body?.msg || claim.body?.result || "");
-    if(claim.status>=200 && claim.status<500 && /已签到|已领取|已经签到|已经领取|重复签到|重复领取|already[ _-]*(?:claimed|checked[ _-]*in|signed[ _-]*in)/i.test(msg)) {mark();return result("already","服务端提示今日已签到");}
+    if(claim.status>=200 && claim.status<500 && /已签到|已领取|已经签到|已经领取|重复签到|重复领取|already[ _-]*(?:claimed|checked[ _-]*in|signed[ _-]*in)/i.test(msg)) {mark();return result("already","服务端提示今日已签到"+(balanceValid?"\n当前算力余额："+wpsNumber(balanceProbe.body.data.total_balance):""));}
     return result("failed",`领取未成功（HTTP ${claim.status}），请检查网页端签到状态`);
   }
   mark();
   const data=claim.body.data || {};
   const reward=wpsNumber(data.today_reward ?? data.reward_amount);
   const days=wpsNumber(data.consecutive_days);
-  let msg="签到成功"+(reward!==null?`，+${reward} 算力点数`:"（奖励数未返回）")+(days!==null?`，连续 ${days} 天`:"");
+  let msg="签到成功\n本次奖励："+(reward!==null?`+${reward} 算力点数`:"接口未返回")+(days!==null?`\n连续签到：${days} 天`:"");
   // 余额查询失败不应改变已成功的签到结果。
   try {
     const balance=await wpsRequest("GET",WPS_ORIGIN+"/api/public/v1/credits/balance");
@@ -551,9 +598,11 @@ const STATE_LABEL = {success:"✅ 成功",already:"☑️ 已签到",ready:"✅ 
 const MODES=["正常签到","仅检测登录状态","仅执行 WorkBuddy","仅执行 V2EX","仅执行 WPS 灵犀","仅测试通知"];
 async function main(){
   const mode=getConfig("RunMode","正常签到",MODES), diagnostic=mode==="仅检测登录状态";
-  log("v1.1.0 开始执行，模式="+mode);
+  log("v1.2.0 开始执行，模式="+mode);
   if(mode==="仅测试通知"){
-    await notifyWithPush("每日签到集合 · 通知测试","v1.1.0 通知测试；未访问任何签到接口。",false,true);return "notification-test";
+    const preview=[{name:"WorkBuddy",state:"success",message:"领取成功（模拟）\n本次奖励：+100 积分\n连续签到：7 天\n剩余积分：1,280.50 积分"},{name:"V2EX",state:"already",message:"今日已领取（模拟）"},{name:"WPS 灵犀",state:"login",message:"登录未通过（模拟）"}];
+    const summary="样式预览 · 全部为模拟数据，未访问签到接口";
+    await notifyWithPush("每日签到集合 · 通知测试",summary+"\n\n"+preview.map(r=>STATE_LABEL[r.state]+" · "+r.name+"\n"+r.message).join("\n\n"),false,true,{rows:preview,summary,time:beijingTime(),test:true});return "notification-test";
   }
   const selected={"仅执行 WorkBuddy":"WorkBuddy","仅执行 V2EX":"V2EX","仅执行 WPS 灵犀":"WPS"}[mode];
   const rows=[];
@@ -566,14 +615,15 @@ async function main(){
   }
   const count=s=>rows.filter(r=>r.state===s).length;
   const failed=count("failed")+count("login")+count("blocked");
-  const summary=diagnostic?`登录有效 ${count("ready")} | 未通过 ${failed}`:`成功 ${count("success")} | 已签到 ${count("already")} | 失败 ${failed}`;
-  const text=summary+` | 未执行 ${count("disabled")+count("skipped")}\n\n`+rows.map(r=>`${STATE_LABEL[r.state]} ${r.name}\n${r.message}`).join("\n\n");
+  const summary=(diagnostic?`登录有效 ${count("ready")} · 未通过 ${failed}`:`成功 ${count("success")} · 已签到 ${count("already")} · 失败 ${failed}`)+` · 未执行 ${count("disabled")+count("skipped")}`;
+  const time=beijingTime();
+  const text=summary+"\n\n"+rows.map(r=>`${STATE_LABEL[r.state]} · ${r.name}\n${r.message}`).join("\n\n")+"\n\n执行时间："+time+"\nLuQI · v1.2.0";
   try{
     const record={at:new Date().toISOString(),mode,rows};
     if(diagnostic){GM_setValue("collection.lastLoginDiagnostic",record);}else{
       const history=GM_getValue("collection.history",[]);GM_setValue("collection.history",[record,...(Array.isArray(history)?history:[])].slice(0,30));GM_setValue("collection.lastResult",record);}
   }catch(_){log("保存历史失败","warn");}
-  await notify("每日签到集合 · "+(diagnostic?"登录诊断":mode),text,failed>0);
+  await notify("每日签到集合 · "+(diagnostic?"登录诊断":mode),text,failed>0,{rows,summary,time,failed,diagnostic});
   if(failed)throw new Error(`签到集合：${failed} 项未通过，请查看日志`);
   return "done";
 }
