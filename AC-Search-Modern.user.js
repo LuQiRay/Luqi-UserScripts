@@ -11,7 +11,7 @@
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-end
-// @version  2.4.2
+// @version  2.4.3
 // @homepageURL https://github.com/LuQiRay/Luqi-UserScripts
 // @supportURL  https://github.com/LuQiRay/Luqi-UserScripts/issues
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
@@ -26,7 +26,6 @@
 // @connect    so.com
 // @connect    raw.githubusercontent.com
 // @connect    localhost
-// @connect    90dao.com
 // @connect    *
 // @match      *://baidu.com/*
 // @match      *://www.baidu.com/*
@@ -391,7 +390,8 @@
 // @grant    GM_registerMenuCommand
 // @grant    GM_addValueChangeListener
 // @grant    unsafeWindow
-// @namespace 1353464539@qq.com
+// @namespace https://github.com/LuQiRay/Luqi-UserScripts
+// @notes      2.4.3: 隐藏百度桌面搜索页新增的“下载百度App”右侧推广。
 // @notes      2.4.2: 网页长图、图片提取、自动滚动。
 // @notes      2.4.1: 新增快捷工具：本地二维码、自动刷新、标题及链接复制。
 // @notes      2.4: 新增关于、历史日志与手动检查更新，不新增更新弹窗。
@@ -508,6 +508,7 @@
   }
   // V2.4: local release notes. No startup requests or update popups.
   const AC_RELEASES = [
+  ["2.4.3", "百度桌面追加净化", ["隐藏百度桌面搜索页右侧“下载百度App”推广模块。", "补充匹配 tpl=app/qrcode 及相关右侧二维码下载组件，不影响正常搜索结果。"]],
   ["2.4.2", "网页工具增强", ["新增网页长图、图片提取及自动滚动。", "精简旧版历史注释，保留原作者版权及开源许可。"]],
   ["2.4.1", "快捷工具", ["新增网页二维码（本地生成）、网页自动刷新、标题及链接复制。", "自动刷新默认关闭，仅当前标签页及网址，保留原有搜索及净化功能。"]],
   [
@@ -3368,6 +3369,11 @@ button.ac-modern-reveal[hidden]{display:none!important;}
 html body[data-ac-baidu-desktop-clean] #container #content_right,
 html body[data-ac-baidu-desktop-clean] #content_right,
 html body[data-ac-baidu-desktop-clean] #con-right-bottom,
+html body[data-ac-baidu-desktop-clean] #container > [tpl="app/qrcode"],
+html body[data-ac-baidu-desktop-clean] #container > .result-molecule[tpl="app/qrcode"],
+html body[data-ac-baidu-desktop-clean] .result-molecule[tpl="app/qrcode"],
+html body[data-ac-baidu-desktop-clean] [m-name*="app/qrcode"],
+html body[data-ac-baidu-desktop-clean] .right-aside-qrcode-accessibility_8B8su,
 html body[data-ac-baidu-desktop-clean] #container > [tpl="app/rs"],
 html body[data-ac-baidu-desktop-clean] #container > #rs,
 html body[data-ac-baidu-desktop-clean] #container > #rs_new,
@@ -5360,7 +5366,7 @@ module.exports = QRCode;
     window.addEventListener('pageshow',()=>{if(refreshState&&refreshTimer===null){refreshState.due=Date.now()+refreshState.seconds*1000;armRefresh(refreshState);}});
 
 
-    // V2.4.2: local-only page utilities. No extra host permissions.
+    // V2.4.3: local-only page utilities. No extra host permissions.
     let toolPageURL=location.href, captureURL='', imageURLs=[], scrollFrame=0, scrollRunning=false, scrollLast=0, scrollFraction=0;
     const captureLink=findTool('savecapture'), speed=tools.querySelector('input[type=range]');
     function stopScroll(){scrollRunning=false;cancelAnimationFrame(scrollFrame);scrollFrame=0;findTool('scrollstart').disabled=false;findTool('scrollstop').disabled=true;}
