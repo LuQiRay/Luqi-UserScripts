@@ -11,7 +11,7 @@
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-end
-// @version  2.4.5
+// @version  2.4.6
 // @homepageURL https://github.com/LuQiRay/Luqi-UserScripts
 // @supportURL  https://github.com/LuQiRay/Luqi-UserScripts/issues
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
@@ -31,6 +31,7 @@
 // @match      *://www.baidu.com/*
 // @match      *://www1.baidu.com/*
 // @match      *://m.baidu.com/*
+// @match      *://mc.baidu.com/*
 // @match      *://ipv6.baidu.com/*
 // @match      *://xueshu.baidu.com/s*
 // @match      *://baike.baidu.com/item/*
@@ -391,6 +392,7 @@
 // @grant    GM_addValueChangeListener
 // @grant    unsafeWindow
 // @namespace https://github.com/LuQiRay/Luqi-UserScripts
+// @notes      2.4.6: Bing 移动端自动翻页及 mc.baidu.com 搜索净化适配。
 // @notes      2.4.5: 新增 Google 移动端自动翻页适配。
 // @notes      2.4.3: 隐藏百度桌面搜索页新增的“下载百度App”右侧推广。
 // @notes      2.4.2: 网页长图、图片提取、自动滚动。
@@ -509,6 +511,7 @@
   }
   // V2.4: local release notes. No startup requests or update popups.
   const AC_RELEASES = [
+  ["2.4.6", "移动端翻页与百度域名适配", ["新增 Bing 手机搜索自动翻页，支持原生下一页及更多结果。", "适配 mc.baidu.com 和编码后的搜索路径，恢复净化、快捷切换与百度翻页。"]],
   ["2.4.5", "Google 移动端自动翻页", ["补充 Google 手机搜索自动翻页，支持可识别的下一页链接及原生更多结果按钮。", "追加结果重新净化，保留百度翻页及原有权限。"]],
   ["2.4.4", "性能与稳定性优化", ["后台暂停常规净化扫描，减少重复 DOM 查询和无效属性写入。", "优化移动端嵌套结果识别及批处理，保留原有功能。"]],
   ["2.4.3", "百度桌面追加净化", ["隐藏百度桌面搜索页右侧“下载百度App”推广模块。", "补充匹配 tpl=app/qrcode 及相关右侧二维码下载组件，不影响正常搜索结果。"]],
@@ -672,7 +675,7 @@
   if (/(^|\.)baike\.baidu\.com$/i.test(location.hostname)) return; // Other Baike routes are not handled by the search engine module.
   const acMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
     (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform || '')) ||
-    location.hostname === 'm.baidu.com' || (/(^|\.)baidu\.com$/i.test(location.hostname) && document.body?.classList.contains('cos-wise')) || matchMedia('(max-width: 700px)').matches;
+    /^(?:m|mc)\.baidu\.com$/i.test(location.hostname) || (/(^|\.)baidu\.com$/i.test(location.hostname) && document.body?.classList.contains('cos-wise')) || matchMedia('(max-width: 700px)').matches;
   const acMobileEngines = ['google','bing','baidu','duck'];
   const MyApi = (() => {
     /**
@@ -2125,7 +2128,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       function updateSummary(){
         $('#layoutSummary').textContent=$('#layout').selectedOptions[0]?.textContent || '当前布局';
         const active=['isAdsEnable','isRedirectEnable','isBlockEnable','isAutopage'].filter(k=>$('#'+k).checked && !$('#'+k).disabled).length;
-        $('#filterSummary').textContent=active+' / '+(acMobile && acMobileEngines.includes(engine) && !['baidu','google'].includes(engine) ? 3 : 4)+' 项核心净化功能已开启';
+        $('#filterSummary').textContent=active+' / '+(acMobile && acMobileEngines.includes(engine) && !['baidu','google','bing'].includes(engine) ? 3 : 4)+' 项核心净化功能已开启';
       }
       function show() {
         if (dialog.open) return;
@@ -2136,7 +2139,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
         if (acMobile && acMobileEngines.includes(engine)) {
           $('#layout').value = '2';
           $('#layout').closest('.setting').querySelector('small').textContent='移动端自适应单列，不改变桌面布局';
-          if(['baidu','google'].includes(engine)){
+          if(['baidu','google','bing'].includes(engine)){
             $('#isAutopage').disabled=false;
             $('#isAutopage').closest('.setting').querySelector('small').textContent='下滑接近页尾，连续追加下一页搜索结果';
           }else{
@@ -3480,7 +3483,7 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
     const h=u.hostname, p=u.pathname;
     return (/(^|\.)google\.[a-z.]+$/i.test(h) && p==='/url') ||
       (/(^|\.)bing\.com$/i.test(h) && /^\/(ck|aclick)(\/|$)/.test(p)) ||
-      (/(^|\.)baidu\.com$/i.test(h) && /^\/(?:link(?:\/|$)|from(?:[=/]|$))/.test(p)) ||
+      (/(^|\.)baidu\.com$/i.test(h) && /^\/(?:link(?:\/|$)|from(?:[=/]|%3d|$))/i.test(p)) ||
       (/(^|\.)duckduckgo\.com$/i.test(h) && p.startsWith('/l/'));
   }
   function acMobileDirect(node, link) {
@@ -3509,14 +3512,17 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
     }
     return '';
   }
+  // Normalize the route delimiter only, preserving encoded path values.
+  function baiduSearchPath(path) {
+    return /^\/(?:s|baidu|from)\/?$/.test(path) || /^\/(?:[a-zA-Z][a-zA-Z0-9_]*(?:=|%3d)[^/]+\/)+s\/?$/i.test(path);
+  }
   function mobileSearchPage(engine) {
     const p=new URLSearchParams(location.search), path=location.pathname;
     if(engine==='google') return path==='/search' && p.has('q') && (!p.has('tbm') || p.get('tbm')==='') && (!p.has('udm') || p.get('udm')==='14');
     if(engine==='bing') return path==='/search' && p.has('q');
     if(engine==='baidu') {
       // Safari WebArchive actual URL: /from=844b/s?word=...
-      const searchPath=/^\/(?:s|baidu|from)\/?$/.test(path) ||
-        /^\/(?:[a-zA-Z][a-zA-Z0-9_]*=[^/]+\/)+s\/?$/.test(path);
+      const searchPath=baiduSearchPath(path);
       const results=document.querySelector('#results,#content_left,#page-bd .c-result');
       return searchPath && (p.has('wd')||p.has('word')||p.has('q')||!!results) && !/news|image|video/i.test(p.get('tn')||'');
     }
@@ -3577,7 +3583,7 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
     const unitSelector='.result,.c-result,.result-op,.c-result-op,.c-container,[tpl],[data-tpl],div[class^="ec_r_"],div[class*=" ec_r_"]';
     const query=u=>u.searchParams.get('word')??u.searchParams.get('wd')??u.searchParams.get('q')??'';
     const offset=u=>Number(u.searchParams.get('pn')||0);
-    const valid=u=>u && /^https?:$/.test(u.protocol) && /^(www|m|www1|ipv6)\.baidu\.com$|^baidu\.com$/i.test(u.hostname) && !u.username && !u.password && /^\/(?:[\w]+=[^/]+\/)*s\/?$/.test(u.pathname) && Number.isSafeInteger(offset(u)) && offset(u)>=0;
+    const valid=u=>u && /^https?:$/.test(u.protocol) && /^(www|m|mc|www1|ipv6)\.baidu\.com$|^baidu\.com$/i.test(u.hostname) && !u.username && !u.password && baiduSearchPath(u.pathname) && /\/s\/?$/.test(u.pathname) && Number.isSafeInteger(offset(u)) && offset(u)>=0;
     const urlOf=(raw,base)=>{try{return new URL(raw,base)}catch{return null}};
     function nextLink(doc,base,min){
       const candidates=doc.querySelectorAll('#page-controller a.new-nextpage-only[href],#page-controller a.new-nextpage[href],#page-controller a[href],#page a.n[href],a[rel="next"][href]');
@@ -3676,22 +3682,26 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
 
   // V2.4.5: Google mobile pager. Keep the original navigation available;
   // follow only verified same-origin web-search links or native More results controls.
-  function bindMobileGooglePager(schedule) {
-    const profile=mobileProfiles.google;
-    const cardSelector='.vt6azd,.g,.MjjYud,.Gx5Zad,.tF2Cxc,.ZINbbc,.Ww4FFb';
-    const rootOf=doc=>doc.querySelector('#rso')||doc.querySelector('#search')||doc.querySelector('#main');
+  function bindMobileWebPager(schedule,engine='google') {
+    const isBing=engine==='bing', brand=isBing?'Bing':'Google', pagerId='ac-mobile-'+engine+'-pager';
+    const profile=mobileProfiles[engine];
+    const cardSelector=isBing?'li.b_algo,.b_algo,li.b_ans:has(h2 a)': '.vt6azd,.g,.MjjYud,.Gx5Zad,.tF2Cxc,.ZINbbc,.Ww4FFb';
+    const rootOf=doc=>isBing?doc.querySelector('#b_results'):(doc.querySelector('#rso')||doc.querySelector('#search')||doc.querySelector('#main'));
     const urlOf=(raw,base)=>{try{return raw?new URL(raw,base):null}catch{return null}};
-    const offset=u=>Number(u?.searchParams.get('start')||0);
-    const valid=(u,base)=>!!u&&u.origin===base.origin&&!u.username&&!u.password&&u.pathname==='/search'&&u.searchParams.get('q')===base.searchParams.get('q')&&!u.searchParams.get('tbm')&&(!u.searchParams.has('udm')||u.searchParams.get('udm')==='14')&&Number.isSafeInteger(offset(u))&&offset(u)>=0;
+    const offset=u=>Number(u?.searchParams.get(isBing?'first':'start')||(isBing?1:0));
+    const valid=(u,base)=>!!u&&u.origin===base.origin&&!u.username&&!u.password&&u.pathname==='/search'&&u.searchParams.get('q')===base.searchParams.get('q')&&(isBing?(!u.searchParams.has('scope')||u.searchParams.get('scope')==='web'):(!u.searchParams.get('tbm')&&(!u.searchParams.has('udm')||u.searchParams.get('udm')==='14')))&&Number.isSafeInteger(offset(u))&&offset(u)>=(isBing?1:0);
     const moreLabel=/^(?:more (?:search )?results|see more (?:search )?results|show more (?:search )?results|load more (?:search )?results|next(?: page)?|更多(?:搜索)?结果|显示更多(?:搜索)?结果|查看更多(?:搜索)?结果|加载更多(?:搜索)?结果|下一页|下一頁|更多結果|顯示更多結果|查看更多結果|次へ|もっと見る|その他の検索結果)$/i;
     const label=n=>(n.getAttribute('aria-label')||n.textContent||'').trim().replace(/\s+/g,' ');
+    const isMore=n=>moreLabel.test(label(n))||(isBing&&/^(更多|查看更多|下一页结果)$/i.test(label(n)));
     const controls='a[href],button,[role="button"],g-more-link';
-    const navScope='#botstuff,#foot,#bres,#navcnt,#navbar,#nav,#pnnext,#smb,[role="navigation"]';
+    const navScope=isBing?'#b_results > .b_pag,#b_PagAboveFooter,.b_pag,.sb_pag,[role="navigation"]':'#botstuff,#foot,#bres,#navcnt,#navbar,#nav,#pnnext,#smb,[role="navigation"]';
+    const nextSelector=isBing?'a.sb_pagN,a.sb_halfnext,a.sb_fullnpl,[rel="next"]':'#pnnext,[rel="next"]';
+    const isNativeScope=n=>!isBing||!!n.closest(navScope)||n.matches('.sb_pagN,.sb_halfnext,.sb_fullnpl')||(/^(?:more (?:search )?results|load more (?:search )?results|show more (?:search )?results|see more (?:search )?results|更多(?:搜索)?结果|加载更多(?:搜索)?结果|查看更多(?:搜索)?结果|顯示更多結果|更多結果)$/i.test(label(n))&&!!n.closest('#b_content,#b_results,#b_footer'));
     function nextLink(doc,base,min){
       const b=new URL(base), candidates=new Map();
       for(const n of doc.querySelectorAll(controls)){
-        if(n.closest(cardSelector)||n.closest('#ac-mobile-google-pager'))continue;
-        const explicit=n.matches('#pnnext,[rel="next"]')||moreLabel.test(label(n));
+        if(n.closest(cardSelector)||n.closest('#'+pagerId))continue;
+        const explicit=n.matches(nextSelector)||(isMore(n)&&isNativeScope(n));
         if(!explicit&&!n.closest(navScope))continue;
         if(!explicit&&!/^\d+$/.test(label(n)))continue;
         const u=urlOf(n.getAttribute('href')||n.getAttribute('data-url')||n.getAttribute('data-href'),base);
@@ -3701,7 +3711,7 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
     }
     function nativeMore(doc){
       for(const n of doc.querySelectorAll('button,[role="button"],a[href],g-more-link')){
-        if(n.closest(cardSelector)||n.closest('#ac-mobile-google-pager')||!moreLabel.test(label(n))||n.disabled||n.getAttribute('aria-disabled')==='true'||n.getAttribute('aria-hidden')==='true'||!n.getClientRects().length)continue;
+        if(n.closest(cardSelector)||n.closest('#'+pagerId)||!isNativeScope(n)||!(isMore(n)||(isBing&&n.matches(nextSelector)))||n.disabled||n.getAttribute('aria-disabled')==='true'||n.getAttribute('aria-hidden')==='true'||!n.getClientRects().length)continue;
         // Do not automatically activate arbitrary links or consent/verification controls.
         const href=n.getAttribute('href');if(href&&href!=='#'&&!href.startsWith('#')&&!/^javascript:void\(0\);?$/i.test(href))continue;
         return n;
@@ -3711,6 +3721,14 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
     function cards(root){
       const result=[];
       if(!root)return result;
+      if(isBing){
+        for(const n of root.children){
+          if(!n.matches('li.b_algo,li.b_ans:has(h2 a),.b_algo')||n.matches(profile.ads)||n.querySelector('.b_ad,.ad_fls'))continue;
+          const h=n.querySelector(profile.title), a=h?.querySelector('a[href]')||h?.closest('a[href]');
+          if(h&&a&&n.contains(a))result.push({node:n,heading:h,link:a});
+        }
+        return result;
+      }
       const selected=new Set();
       for(const h of root.querySelectorAll(profile.title)){
         if(h.closest(profile.ads))continue;
@@ -3730,6 +3748,9 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
     function fingerprint(c,base){
       let u=urlOf(c.link.getAttribute('href'),base);
       if(u&&u.pathname==='/url'&&u.origin===new URL(base).origin)u=urlOf(u.searchParams.get('q')||u.searchParams.get('url'),base);
+      if(isBing&&u&&/(^|\.)bing\.com$/i.test(u.hostname)&&/^\/(ck|aclick)(\/|$)/.test(u.pathname)){
+        const v=u.searchParams.get('u');if(v?.startsWith('a1'))try{const direct=urlOf(new TextDecoder().decode(Uint8Array.from(atob(v.slice(2).replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0))),base);if(direct&&/^https?:$/.test(direct.protocol))u=direct;}catch{}
+      }
       if(!u||!/^https?:$/.test(u.protocol))return '';
       u.hash='';return u.href+'\n'+c.heading.textContent.trim().replace(/\s+/g,' ');
     }
@@ -3753,7 +3774,7 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
     function reset(){if(state?.abort)state.abort.abort();if(state?.timer)clearTimeout(state.timer);control?.remove();control=status=button=null;state=null;}
     function init(){
       const root=rootOf(document),key=location.href;
-      if(!CONST.curConfig.isAutopage||!mobileSearchPage('google')||!root){reset();return false;}
+      if(!CONST.curConfig.isAutopage||!mobileSearchPage(engine)||!root){reset();return false;}
       if(!state||state.root!==root||state.key!==key){reset();state={root,key,last:offset(new URL(key)),loaded:0,next:null,native:null,busy:false,failed:false,ended:false,keys:new Set()};}
       const s=state;
       if(s.nativePending){
@@ -3763,12 +3784,12 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
       if(!s.busy&&!s.ended&&!s.next){s.next=nextLink(document,key,s.last);s.native=s.next?null:nativeMore(document);}
       if(!s.next&&!s.native&&!s.busy&&!s.ended){control?.remove();control=status=button=null;return false;}
       if(!control?.isConnected){
-        control=document.createElement('div');control.id='ac-mobile-google-pager';control.style.cssText='text-align:center;padding:16px 12px;color:inherit;font:13px/1.6 system-ui,sans-serif';
+        control=document.createElement('div');control.id=pagerId;control.style.cssText='text-align:center;padding:16px 12px;color:inherit;font:13px/1.6 system-ui,sans-serif';
         status=document.createElement('span');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
         button=document.createElement('button');button.type='button';button.style.cssText='display:block;margin:8px auto 0;padding:10px 18px;min-height:44px;border:1px solid #aeb8c8;border-radius:12px;background:transparent;color:inherit;font:inherit';
         // Explicit hidden rule is needed because Google styles some buttons with display:block.
         button.style.removeProperty('display');button.addEventListener('click',()=>load(true));control.append(status,button);root.after(control);
-        setStatus(s.ended?'已到最后一页':s.failed?'加载失败，可重试或使用 Google 原生翻页':'继续下滑，自动加载下一页',!s.ended&&!s.busy,s.failed);
+        setStatus(s.ended?'已到最后一页':s.failed?'加载失败，可重试或使用 '+brand+' 原生翻页':'继续下滑，自动加载下一页',!s.ended&&!s.busy,s.failed);
       }
       return true;
     }
@@ -3783,8 +3804,8 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
         const n=s.native;
         if(!n?.isConnected){s.busy=false;s.native=null;return;}
         s.nativePending=true;
-        s.timer=setTimeout(()=>{if(state!==s)return;s.nativePending=false;s.busy=false;s.failed=true;setStatus('原生加载未返回新结果，可重试或直接使用 Google 翻页',true,true);},12000);
-        try{n.click();}catch{clearTimeout(s.timer);s.nativePending=false;s.busy=false;s.failed=true;setStatus('无法触发原生加载，请直接使用 Google 翻页',true,true);}
+        s.timer=setTimeout(()=>{if(state!==s)return;s.nativePending=false;s.busy=false;s.failed=true;setStatus('原生加载未返回新结果，可重试或直接使用 '+brand+' 翻页',true,true);},12000);
+        try{n.click();}catch{clearTimeout(s.timer);s.nativePending=false;s.busy=false;s.failed=true;setStatus('无法触发原生加载，请直接使用 '+brand+' 翻页',true,true);}
         schedule();return;
       }
       const target=next.url,controller=new AbortController();s.abort=controller;
@@ -3799,10 +3820,10 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
         const fresh=[],newKeys=new Set();
         for(const c of cards(rootOf(doc))){const k=fingerprint(c,final.href);if(!k||s.keys.has(k)||newKeys.has(k))continue;newKeys.add(k);fresh.push(clean(c.node,final.href));}
         if(!fresh.length)throw Error('没有新的有效结果');
-        const fragment=document.createDocumentFragment();const marker=document.createElement('div');marker.className='ac-mobile-page-divider';marker.textContent='已加载下一页';marker.style.cssText='text-align:center;font:12px/2 system-ui,sans-serif;opacity:.65;padding:8px 0';fragment.append(marker,...fresh);s.root.append(fragment);
+        const fragment=document.createDocumentFragment();const marker=document.createElement(isBing&&s.root.matches('ol,ul')?'li':'div');marker.className='ac-mobile-page-divider';marker.textContent='已加载下一页';marker.style.cssText='text-align:center;font:12px/2 system-ui,sans-serif;opacity:.65;padding:8px 0';fragment.append(marker,...fresh);if(isBing)s.root.insertBefore(fragment,s.root.querySelector(':scope > .b_pag'));else s.root.append(fragment);
         newKeys.forEach(k=>s.keys.add(k));s.loaded++;s.last=offset(target);s.next=nextLink(doc,final.href,s.last);s.native=null;s.ended=!s.next;
         setStatus(s.ended?'已追加 '+s.loaded+' 页 · 无更多可识别页面':'已追加 '+s.loaded+' 页 · 继续下滑加载',!s.ended);schedule();
-      }catch(e){if(state===s){s.failed=true;setStatus('加载失败，可重试或使用 Google 原生翻页',true,true);console.debug('[搜索净化] Google 自动翻页:',e);}}
+      }catch(e){if(state===s){s.failed=true;setStatus('加载失败，可重试或使用 '+brand+' 原生翻页',true,true);console.debug('[搜索净化] '+brand+' 自动翻页:',e);}}
       finally{clearTimeout(timeout);if(state===s){s.busy=false;s.abort=null;}}
     }
     window.addEventListener('scroll',()=>{const y=window.scrollY,down=y>previousY;previousY=y;if(!down||queued||document.hidden)return;queued=true;requestAnimationFrame(()=>{queued=false;if(!init()||state.busy||state.failed||state.ended)return;const r=control.getBoundingClientRect();if(r.top<=window.innerHeight+350&&(r.bottom>=-100||document.documentElement.scrollHeight-y-window.innerHeight<100))load();});},{passive:true});
@@ -3922,12 +3943,12 @@ body.ac-mobile.ac-mobile-dark.ac-modern-theme [data-ac-mobile-card] :is(p,cite,.
       let timer=null;
       const schedule=()=>{if(document.hidden)return;if(timer===null)timer=setTimeout(()=>{timer=null;if(document.hidden)return;try{run();refreshPager()}catch(e){console.warn('[AC Mobile]',e)}},100);};
       // Observe native DOM updates without continuously polling or reacting to our own attributes.
-      const refreshPager=engine==='baidu'?bindMobileBaiduPager(schedule):engine==='google'?bindMobileGooglePager(schedule):()=>false;
+      const refreshPager=engine==='baidu'?bindMobileBaiduPager(schedule):['google','bing'].includes(engine)?bindMobileWebPager(schedule,engine):()=>false;
       const observer=new MutationObserver(records=>{if(records.some(r=>!r.target.closest?.('#ac-modern-ui') &&
         (r.type!=='attributes'||!['style','class'].includes(r.attributeName)||
         (r.attributeName==='style'&&(managedAds.has(r.target)||managedCards.has(r.target)))||
-        (r.attributeName==='class'&&r.target.parentElement?.id==='results'))))schedule();});
-      observer.observe(document.body,{subtree:true,childList:true,attributes:true,characterData:true,attributeFilter:['href','mu','data-mu','data-mdurl','data-log','data-ad','data-is-ad','data-tpl','tpl','data-module','data-tuiguang','data-placeid','data-lp','data-ac-modern-blocked','style','class']});
+        (r.attributeName==='class'&&(r.target.parentElement?.id==='results'||(engine==='bing'&&r.target.closest?.('.b_pag,#b_PagAboveFooter')))))))schedule();});
+      observer.observe(document.body,{subtree:true,childList:true,attributes:true,characterData:true,attributeFilter:['href','mu','data-mu','data-mdurl','data-log','data-ad','data-is-ad','data-tpl','tpl','data-module','data-tuiguang','data-placeid','data-lp','data-ac-modern-blocked','style','class','aria-label','aria-disabled','data-url','data-href','disabled']});
       window.addEventListener('popstate',schedule);
       window.addEventListener('pageshow',schedule);
       document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();});
@@ -5581,7 +5602,7 @@ module.exports = QRCode;
     function readQuery(){
       const p=new URLSearchParams(location.search), path=location.pathname, site=CONST.options.siteName;
       let keys=[];
-      if(site==='baidu' && (/^\/(?:s|baidu|from)\/?$/.test(path)||/^\/(?:[a-zA-Z][a-zA-Z0-9_]*=[^/]+\/)+s\/?$/.test(path)))keys=['wd','word','q'];
+      if(site==='baidu' && baiduSearchPath(path))keys=['wd','word','q'];
       else if(site==='google'&&path==='/search')keys=['q'];
       else if(site==='bing'&&path==='/search')keys=['q'];
       else if(site==='duck'&&/^\/(?:html\/?|lite\/?)?$/.test(path))keys=['q'];
