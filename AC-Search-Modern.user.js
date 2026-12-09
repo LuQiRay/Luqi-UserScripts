@@ -11,7 +11,7 @@
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-end
-// @version  2.4.4
+// @version  2.4.5
 // @homepageURL https://github.com/LuQiRay/Luqi-UserScripts
 // @supportURL  https://github.com/LuQiRay/Luqi-UserScripts/issues
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
@@ -391,6 +391,7 @@
 // @grant    GM_addValueChangeListener
 // @grant    unsafeWindow
 // @namespace https://github.com/LuQiRay/Luqi-UserScripts
+// @notes      2.4.5: 新增 Google 移动端自动翻页适配。
 // @notes      2.4.3: 隐藏百度桌面搜索页新增的“下载百度App”右侧推广。
 // @notes      2.4.2: 网页长图、图片提取、自动滚动。
 // @notes      2.4.1: 新增快捷工具：本地二维码、自动刷新、标题及链接复制。
@@ -508,6 +509,7 @@
   }
   // V2.4: local release notes. No startup requests or update popups.
   const AC_RELEASES = [
+  ["2.4.5", "Google 移动端自动翻页", ["补充 Google 手机搜索自动翻页，支持可识别的下一页链接及原生更多结果按钮。", "追加结果重新净化，保留百度翻页及原有权限。"]],
   ["2.4.4", "性能与稳定性优化", ["后台暂停常规净化扫描，减少重复 DOM 查询和无效属性写入。", "优化移动端嵌套结果识别及批处理，保留原有功能。"]],
   ["2.4.3", "百度桌面追加净化", ["隐藏百度桌面搜索页右侧“下载百度App”推广模块。", "补充匹配 tpl=app/qrcode 及相关右侧二维码下载组件，不影响正常搜索结果。"]],
   ["2.4.2", "网页工具增强", ["新增网页长图、图片提取及自动滚动。", "精简旧版历史注释，保留原作者版权及开源许可。"]],
@@ -2123,7 +2125,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       function updateSummary(){
         $('#layoutSummary').textContent=$('#layout').selectedOptions[0]?.textContent || '当前布局';
         const active=['isAdsEnable','isRedirectEnable','isBlockEnable','isAutopage'].filter(k=>$('#'+k).checked && !$('#'+k).disabled).length;
-        $('#filterSummary').textContent=active+' / '+(acMobile && acMobileEngines.includes(engine) && engine !== 'baidu' ? 3 : 4)+' 项核心净化功能已开启';
+        $('#filterSummary').textContent=active+' / '+(acMobile && acMobileEngines.includes(engine) && !['baidu','google'].includes(engine) ? 3 : 4)+' 项核心净化功能已开启';
       }
       function show() {
         if (dialog.open) return;
@@ -2134,7 +2136,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
         if (acMobile && acMobileEngines.includes(engine)) {
           $('#layout').value = '2';
           $('#layout').closest('.setting').querySelector('small').textContent='移动端自适应单列，不改变桌面布局';
-          if(engine==='baidu'){
+          if(['baidu','google'].includes(engine)){
             $('#isAutopage').disabled=false;
             $('#isAutopage').closest('.setting').querySelector('small').textContent='下滑接近页尾，连续追加下一页搜索结果';
           }else{
@@ -3672,6 +3674,141 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
     return init;
   }
 
+  // V2.4.5: Google mobile pager. Keep the original navigation available;
+  // follow only verified same-origin web-search links or native More results controls.
+  function bindMobileGooglePager(schedule) {
+    const profile=mobileProfiles.google;
+    const cardSelector='.vt6azd,.g,.MjjYud,.Gx5Zad,.tF2Cxc,.ZINbbc,.Ww4FFb';
+    const rootOf=doc=>doc.querySelector('#rso')||doc.querySelector('#search')||doc.querySelector('#main');
+    const urlOf=(raw,base)=>{try{return raw?new URL(raw,base):null}catch{return null}};
+    const offset=u=>Number(u?.searchParams.get('start')||0);
+    const valid=(u,base)=>!!u&&u.origin===base.origin&&!u.username&&!u.password&&u.pathname==='/search'&&u.searchParams.get('q')===base.searchParams.get('q')&&!u.searchParams.get('tbm')&&(!u.searchParams.has('udm')||u.searchParams.get('udm')==='14')&&Number.isSafeInteger(offset(u))&&offset(u)>=0;
+    const moreLabel=/^(?:more (?:search )?results|see more (?:search )?results|show more (?:search )?results|load more (?:search )?results|next(?: page)?|更多(?:搜索)?结果|显示更多(?:搜索)?结果|查看更多(?:搜索)?结果|加载更多(?:搜索)?结果|下一页|下一頁|更多結果|顯示更多結果|查看更多結果|次へ|もっと見る|その他の検索結果)$/i;
+    const label=n=>(n.getAttribute('aria-label')||n.textContent||'').trim().replace(/\s+/g,' ');
+    const controls='a[href],button,[role="button"],g-more-link';
+    const navScope='#botstuff,#foot,#bres,#navcnt,#navbar,#nav,#pnnext,#smb,[role="navigation"]';
+    function nextLink(doc,base,min){
+      const b=new URL(base), candidates=new Map();
+      for(const n of doc.querySelectorAll(controls)){
+        if(n.closest(cardSelector)||n.closest('#ac-mobile-google-pager'))continue;
+        const explicit=n.matches('#pnnext,[rel="next"]')||moreLabel.test(label(n));
+        if(!explicit&&!n.closest(navScope))continue;
+        if(!explicit&&!/^\d+$/.test(label(n)))continue;
+        const u=urlOf(n.getAttribute('href')||n.getAttribute('data-url')||n.getAttribute('data-href'),base);
+        if(valid(u,b)&&offset(u)>min)candidates.set(u.href,{node:n,url:u});
+      }
+      return [...candidates.values()].sort((a,b)=>offset(a.url)-offset(b.url))[0]||null;
+    }
+    function nativeMore(doc){
+      for(const n of doc.querySelectorAll('button,[role="button"],a[href],g-more-link')){
+        if(n.closest(cardSelector)||n.closest('#ac-mobile-google-pager')||!moreLabel.test(label(n))||n.disabled||n.getAttribute('aria-disabled')==='true'||n.getAttribute('aria-hidden')==='true'||!n.getClientRects().length)continue;
+        // Do not automatically activate arbitrary links or consent/verification controls.
+        const href=n.getAttribute('href');if(href&&href!=='#'&&!href.startsWith('#')&&!/^javascript:void\(0\);?$/i.test(href))continue;
+        return n;
+      }
+      return null;
+    }
+    function cards(root){
+      const result=[];
+      if(!root)return result;
+      const selected=new Set();
+      for(const h of root.querySelectorAll(profile.title)){
+        if(h.closest(profile.ads))continue;
+        const a=h.closest('a[href]')||h.querySelector('a[href]');
+        if(!a||!root.contains(a))continue;
+        let n=h.closest(cardSelector);
+        if(!n||n===root||!root.contains(n)||!n.contains(a))continue;
+        for(let p=n.parentElement;p&&p!==root;p=p.parentElement){
+          if(!p.matches(cardSelector))continue;
+          if(p.querySelectorAll(profile.title).length!==1)break;
+          n=p;
+        }
+        if(!selected.has(n)){selected.add(n);result.push({node:n,heading:h,link:a});}
+      }
+      return result;
+    }
+    function fingerprint(c,base){
+      let u=urlOf(c.link.getAttribute('href'),base);
+      if(u&&u.pathname==='/url'&&u.origin===new URL(base).origin)u=urlOf(u.searchParams.get('q')||u.searchParams.get('url'),base);
+      if(!u||!/^https?:$/.test(u.protocol))return '';
+      u.hash='';return u.href+'\n'+c.heading.textContent.trim().replace(/\s+/g,' ');
+    }
+    function clean(node,base){
+      const copy=node.cloneNode(true);
+      copy.querySelectorAll('script,style,link,iframe,object,embed,base,meta,form,template,svg,video,audio,noscript').forEach(n=>n.remove());
+      for(const n of [copy,...copy.querySelectorAll('*')]){
+        for(const a of [...n.attributes]){
+          if(/^on/i.test(a.name)||/^(srcdoc|srcset|ping|autoplay|autofocus|style|is|jsaction|jscontroller|jsmodel)$/i.test(a.name))n.removeAttribute(a.name);
+          else if(/^(href|src|data-src|data-mdurl)$/i.test(a.name)){
+            const u=urlOf(a.value,base);if(u&&/^https?:$/.test(u.protocol)&&!u.username&&!u.password)n.setAttribute(a.name,u.href);else n.removeAttribute(a.name);
+          }
+        }
+        if(n.id)n.removeAttribute('id');
+        if(n.tagName==='IMG'&&!n.getAttribute('src')&&n.getAttribute('data-src'))n.setAttribute('src',n.getAttribute('data-src'));
+      }
+      copy.setAttribute('data-ac-paged','');return document.importNode(copy,true);
+    }
+    let state=null,control=null,status=null,button=null,previousY=window.scrollY,queued=false;
+    const setStatus=(text,show=true,retry=false)=>{if(status&&status.textContent!==text)status.textContent=text;if(button){if(button.hidden===show)button.hidden=!show;const t=retry?'重试加载':'加载下一页';if(button.textContent!==t)button.textContent=t;}};
+    function reset(){if(state?.abort)state.abort.abort();if(state?.timer)clearTimeout(state.timer);control?.remove();control=status=button=null;state=null;}
+    function init(){
+      const root=rootOf(document),key=location.href;
+      if(!CONST.curConfig.isAutopage||!mobileSearchPage('google')||!root){reset();return false;}
+      if(!state||state.root!==root||state.key!==key){reset();state={root,key,last:offset(new URL(key)),loaded:0,next:null,native:null,busy:false,failed:false,ended:false,keys:new Set()};}
+      const s=state;
+      if(s.nativePending){
+        const current=cards(root).map(c=>fingerprint(c,key)).filter(Boolean);
+        if(current.some(k=>!s.keys.has(k))){current.forEach(k=>s.keys.add(k));clearTimeout(s.timer);s.timer=null;s.nativePending=false;s.busy=false;s.loaded++;s.next=null;s.native=null;setStatus('已追加 '+s.loaded+' 页 · 继续下滑加载');}
+      }
+      if(!s.busy&&!s.ended&&!s.next){s.next=nextLink(document,key,s.last);s.native=s.next?null:nativeMore(document);}
+      if(!s.next&&!s.native&&!s.busy&&!s.ended){control?.remove();control=status=button=null;return false;}
+      if(!control?.isConnected){
+        control=document.createElement('div');control.id='ac-mobile-google-pager';control.style.cssText='text-align:center;padding:16px 12px;color:inherit;font:13px/1.6 system-ui,sans-serif';
+        status=document.createElement('span');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+        button=document.createElement('button');button.type='button';button.style.cssText='display:block;margin:8px auto 0;padding:10px 18px;min-height:44px;border:1px solid #aeb8c8;border-radius:12px;background:transparent;color:inherit;font:inherit';
+        // Explicit hidden rule is needed because Google styles some buttons with display:block.
+        button.style.removeProperty('display');button.addEventListener('click',()=>load(true));control.append(status,button);root.after(control);
+        setStatus(s.ended?'已到最后一页':s.failed?'加载失败，可重试或使用 Google 原生翻页':'继续下滑，自动加载下一页',!s.ended&&!s.busy,s.failed);
+      }
+      return true;
+    }
+    async function load(manual=false){
+      if(document.hidden||!init()||state.busy||state.ended||(!manual&&state.failed))return;
+      const s=state;
+      const next=s.next;
+      s.failed=false;s.busy=true;
+      cards(s.root).forEach(c=>{const k=fingerprint(c,s.key);if(k)s.keys.add(k);});
+      setStatus('正在加载下一页…',false);
+      if(!next){
+        const n=s.native;
+        if(!n?.isConnected){s.busy=false;s.native=null;return;}
+        s.nativePending=true;
+        s.timer=setTimeout(()=>{if(state!==s)return;s.nativePending=false;s.busy=false;s.failed=true;setStatus('原生加载未返回新结果，可重试或直接使用 Google 翻页',true,true);},12000);
+        try{n.click();}catch{clearTimeout(s.timer);s.nativePending=false;s.busy=false;s.failed=true;setStatus('无法触发原生加载，请直接使用 Google 翻页',true,true);}
+        schedule();return;
+      }
+      const target=next.url,controller=new AbortController();s.abort=controller;
+      const timeout=setTimeout(()=>controller.abort(),12000);
+      try{
+        const response=await fetch(target.href,{credentials:'same-origin',signal:controller.signal});
+        if(!response.ok)throw Error('HTTP '+response.status);
+        const final=urlOf(response.url||target.href,target.href);
+        if(!valid(final,new URL(s.key))||offset(final)!==offset(target))throw Error('下一页地址异常');
+        const doc=new DOMParser().parseFromString(await response.text(),'text/html');
+        if(state!==s||s.key!==location.href||s.root!==rootOf(document)||!CONST.curConfig.isAutopage)return;
+        const fresh=[],newKeys=new Set();
+        for(const c of cards(rootOf(doc))){const k=fingerprint(c,final.href);if(!k||s.keys.has(k)||newKeys.has(k))continue;newKeys.add(k);fresh.push(clean(c.node,final.href));}
+        if(!fresh.length)throw Error('没有新的有效结果');
+        const fragment=document.createDocumentFragment();const marker=document.createElement('div');marker.className='ac-mobile-page-divider';marker.textContent='已加载下一页';marker.style.cssText='text-align:center;font:12px/2 system-ui,sans-serif;opacity:.65;padding:8px 0';fragment.append(marker,...fresh);s.root.append(fragment);
+        newKeys.forEach(k=>s.keys.add(k));s.loaded++;s.last=offset(target);s.next=nextLink(doc,final.href,s.last);s.native=null;s.ended=!s.next;
+        setStatus(s.ended?'已追加 '+s.loaded+' 页 · 无更多可识别页面':'已追加 '+s.loaded+' 页 · 继续下滑加载',!s.ended);schedule();
+      }catch(e){if(state===s){s.failed=true;setStatus('加载失败，可重试或使用 Google 原生翻页',true,true);console.debug('[搜索净化] Google 自动翻页:',e);}}
+      finally{clearTimeout(timeout);if(state===s){s.busy=false;s.abort=null;}}
+    }
+    window.addEventListener('scroll',()=>{const y=window.scrollY,down=y>previousY;previousY=y;if(!down||queued||document.hidden)return;queued=true;requestAnimationFrame(()=>{queued=false;if(!init()||state.busy||state.failed||state.ended)return;const r=control.getBoundingClientRect();if(r.top<=window.innerHeight+350&&(r.bottom>=-100||document.documentElement.scrollHeight-y-window.innerHeight<100))load();});},{passive:true});
+    return init;
+  }
+
   function startMobile() {
     const engine=CONST.options.siteName, profile=mobileProfiles[engine];
     // Reversible inline fallback for managers/pages where an injected stylesheet is overridden.
@@ -3785,7 +3922,7 @@ body.ac-mobile.ac-mobile-dark.ac-modern-theme [data-ac-mobile-card] :is(p,cite,.
       let timer=null;
       const schedule=()=>{if(document.hidden)return;if(timer===null)timer=setTimeout(()=>{timer=null;if(document.hidden)return;try{run();refreshPager()}catch(e){console.warn('[AC Mobile]',e)}},100);};
       // Observe native DOM updates without continuously polling or reacting to our own attributes.
-      const refreshPager=engine==='baidu'?bindMobileBaiduPager(schedule):()=>false;
+      const refreshPager=engine==='baidu'?bindMobileBaiduPager(schedule):engine==='google'?bindMobileGooglePager(schedule):()=>false;
       const observer=new MutationObserver(records=>{if(records.some(r=>!r.target.closest?.('#ac-modern-ui') &&
         (r.type!=='attributes'||!['style','class'].includes(r.attributeName)||
         (r.attributeName==='style'&&(managedAds.has(r.target)||managedCards.has(r.target)))||
