@@ -1,12 +1,12 @@
 // ==UserScript==
 // @name  搜索净化
-// @description  搜索结果美化、广告过滤、域名屏蔽、链接直达；桌面多列布局、手机自适应单列，内置设置面板与搜索引擎快捷切换，支持百度百科词条页净化。
+// @description  搜索结果美化、广告过滤、域名屏蔽、链接直达；桌面多列布局、手机自适应单列，内置设置面板与搜索引擎快捷切换，支持百度百科词条页净化及 GitHub 界面汉化。
 // @icon       https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/search-clean.png
 // @author     AC
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-end
-// @version  2.4.7
+// @version  2.5.1
 // @homepageURL https://github.com/LuQiRay/Luqi-UserScripts
 // @supportURL  https://github.com/LuQiRay/Luqi-UserScripts/issues
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
@@ -22,6 +22,7 @@
 // @connect    raw.githubusercontent.com
 // @connect    localhost
 // @connect    *
+// @match      https://github.com/*
 // @match      *://baidu.com/*
 // @match      *://www.baidu.com/*
 // @match      *://www1.baidu.com/*
@@ -387,6 +388,8 @@
 // @grant    GM_addValueChangeListener
 // @grant    unsafeWindow
 // @namespace https://github.com/LuQiRay/Luqi-UserScripts
+// @notes      2.5.1: 修复百度桌面单列居中导航与结果重叠，增加顶部留白。
+// @notes      2.5: 新增 GitHub 界面本地汉化及独立开关。
 // @notes      2.4.7: 移除搜狗快捷入口，修复百度单列布局下搜索框与导航栏未居中。
 // @notes      2.4.6: Bing 移动端自动翻页及 mc.baidu.com 搜索净化适配。
 // @notes      2.4.5: 新增 Google 移动端自动翻页适配。
@@ -412,6 +415,127 @@
 // 改版：https://github.com/LuQiRay/Luqi-UserScripts
 
 ~(async () => {
+  // V2.5: GitHub UI localization. Standalone branch; no search DOM logic, API, or external dictionary.
+  if (location.hostname === 'github.com') {
+    const KEY = 'ACGitHubChinese';
+    const gm = typeof GM === 'object' && GM ? GM : {};
+    const get = async () => typeof gm.getValue === 'function' ? await gm.getValue(KEY, true) : typeof GM_getValue === 'function' ? await GM_getValue(KEY, true) : true;
+    const save = async value => {
+      if (typeof gm.setValue === 'function') await gm.setValue(KEY, value);
+      else if (typeof GM_setValue === 'function') await GM_setValue(KEY, value);
+      else throw new Error('脚本管理器不支持配置保存');
+    };
+    let enabled = true;
+    try { enabled = (await get()) !== false; } catch (_) {}
+    try {
+      const menu = typeof GM_registerMenuCommand === 'function' ? GM_registerMenuCommand : gm.registerMenuCommand?.bind(gm);
+      if (menu) Promise.resolve(menu('GitHub 汉化：'+(enabled?'关闭':'开启'), async () => {
+        try { await save(!enabled); location.reload(); } catch (e) { console.warn('[搜索净化] GitHub 汉化设置保存失败', e); }
+      })).catch(()=>{});
+    } catch (_) {}
+    if (!enabled || !document.body) return;
+    // Exact UI labels only. Never translate user text, repo/file/branch names or editable fields.
+    const labels = new Map(Object.entries({
+      'Home':'首页','Dashboard':'控制台','Explore':'探索','Marketplace':'应用市场','Trending':'趋势','Topics':'主题','Collections':'精选合集','Sponsors':'赞助','Codespaces':'云端开发环境','Copilot':'Copilot','Agents':'智能代理','Notifications':'通知','Inbox':'收件箱','Your profile':'个人主页','Your repositories':'你的仓库','Your projects':'你的项目','Your stars':'你的星标','Your gists':'你的代码片段','Your organizations':'你的组织','Your enterprises':'你的企业','Your sponsors':'你的赞助','Settings':'设置','Sign out':'退出登录','Sign in':'登录','Sign up':'注册','Switch account':'切换账号','Add account':'添加账号','Feature preview':'功能预览','Help':'帮助','Support':'支持','Documentation':'文档','Feedback':'反馈','New repository':'新建仓库','Import repository':'导入仓库','New codespace':'新建云端开发环境','New gist':'新建代码片段','New organization':'新建组织','New project':'新建项目','New issue':'新建议题','New pull request':'新建拉取请求',
+      'Code':'代码','Issues':'议题','Pull requests':'拉取请求','Pull Requests':'拉取请求','Discussions':'讨论','Actions':'工作流','Projects':'项目','Wiki':'知识库','Security':'安全','Security and quality':'安全与质量','Security & quality':'安全与质量','Insights':'洞察','Releases':'发行版本','Packages':'软件包','Deployments':'部署','Branches':'分支','Tags':'标签','Activity':'动态','Overview':'概览','Repositories':'仓库','Stars':'星标','Followers':'关注者','Following':'正在关注','Contributions':'贡献','Contributors':'贡献者','Languages':'语言','About':'关于','Readme':'自述文件','README':'自述文件','License':'许可证','Watch':'关注','Unwatch':'取消关注','Watching':'正在关注','Star':'加星标','Unstar':'取消星标','Starred':'已加星标','Fork':'派生','Forks':'派生','Sponsor':'赞助','Public':'公开','Private':'私有','Internal':'内部',
+      'Go to file':'转到文件','Find file':'查找文件','Add file':'添加文件','Create new file':'创建新文件','Upload files':'上传文件','Download ZIP':'下载 ZIP','Open with GitHub Desktop':'使用 GitHub Desktop 打开','Clone':'克隆','Local':'本地','Copy URL':'复制网址','Copy path':'复制路径','Copy permalink':'复制永久链接','View raw':'查看原始文件','Raw':'原始文件','Blame':'逐行追溯','History':'历史记录','Latest commit':'最新提交','Commits':'提交记录','Files':'文件','Files changed':'文件改动','Conversation':'对话','Checks':'检查','Compare':'比较','Compare changes':'比较改动','Commit changes':'提交更改','Commit directly to the main branch':'直接提交到 main 分支','Propose changes':'提出更改','Discard changes':'放弃更改','Edit file':'编辑文件','Delete file':'删除文件','Download file':'下载文件','Preview':'预览','Edit':'编辑','Write':'编写','Cancel':'取消','Save':'保存','Save changes':'保存更改','Apply':'应用','Done':'完成','Close':'关闭','Open':'打开','Closed':'已关闭','Merged':'已合并','Draft':'草稿','Create':'创建','Update':'更新','Delete':'删除','Remove':'移除','Rename':'重命名','Copy':'复制','Search':'搜索','Filter':'筛选','Sort':'排序','Clear':'清除','Clear filters':'清除筛选','Reset':'重置','Back':'返回','Next':'下一页','Previous':'上一页','Show more':'显示更多','Load more':'加载更多','View all':'查看全部','View details':'查看详情','Show all':'显示全部','Hide':'隐藏','Expand':'展开','Collapse':'折叠','Select all':'全选','Deselect all':'取消全选','Refresh':'刷新',
+      'Labels':'标签','Milestones':'里程碑','Assignees':'负责人','Assignee':'负责人','Author':'作者','Reviewers':'审查者','Review requested':'已请求审查','Reviews':'审查','Review changes':'审查更改','Approve':'批准','Request changes':'请求修改','Comment':'评论','Add a comment':'添加评论','Submit new issue':'提交新议题','Create issue':'创建议题','Close issue':'关闭议题','Reopen issue':'重新打开议题','Create pull request':'创建拉取请求','Merge pull request':'合并拉取请求','Squash and merge':'压缩并合并','Confirm merge':'确认合并','Close pull request':'关闭拉取请求','Resolve conversation':'解决对话','Unresolve conversation':'取消解决对话','Mark as draft':'标记为草稿','Ready for review':'准备审查','Subscribe':'订阅','Unsubscribe':'取消订阅','Pinned':'已置顶','Pin issue':'置顶议题','Lock conversation':'锁定对话','Unlock conversation':'解锁对话','New label':'新建标签','New milestone':'新建里程碑','Open issues':'未关闭的议题','Closed issues':'已关闭的议题','Open pull requests':'未关闭的拉取请求','Closed pull requests':'已关闭的拉取请求',
+      'Draft a new release':'起草新发行版本','Create a new release':'创建新发行版本','Publish release':'发布发行版本','Update release':'更新发行版本','Edit release':'编辑发行版本','Delete release':'删除发行版本','Save draft':'保存草稿','Release title':'发行版本标题','Release notes':'发行说明','Generate release notes':'生成发行说明','Choose a tag':'选择标签','Select tag':'选择标签','Target':'目标','Latest':'最新','Pre-release':'预发行版本','Assets':'资源文件','Source code (zip)':'源代码（zip）','Source code (tar.gz)':'源代码（tar.gz）','Set as the latest release':'设为最新发行版本','Set as a pre-release':'设为预发行版本','Attach binaries by dropping them here or selecting them.':'拖放或选择要附加的文件。',
+      'New workflow':'新建工作流','Run workflow':'运行工作流','All workflows':'所有工作流','Workflow runs':'工作流运行记录','Re-run jobs':'重新运行任务','Cancel workflow':'取消工作流','Enable workflow':'启用工作流','Disable workflow':'禁用工作流','General':'常规','Access':'访问权限','Collaborators':'协作者','Collaborators and teams':'协作者与团队','Rules':'规则','Rulesets':'规则集','Webhooks':'Webhooks','Environments':'环境','Secrets and variables':'机密与变量','Deploy keys':'部署密钥','Pages':'Pages','Code security':'代码安全','Code security and analysis':'代码安全与分析','Branch protection rules':'分支保护规则','Danger Zone':'危险区域','Public profile':'公开资料','Account':'账号','Appearance':'外观','Accessibility':'无障碍','Password and authentication':'密码与身份验证','SSH and GPG keys':'SSH 和 GPG 密钥','Emails':'电子邮件','Billing and licensing':'账单与许可','Applications':'应用程序','Developer settings':'开发者设置','Personal access tokens':'个人访问令牌','Fine-grained tokens':'细粒度令牌','Tokens (classic)':'经典令牌','New token':'新建令牌','Generate new token':'生成新令牌','Revoke':'撤销','Enable':'启用','Disable':'禁用','Follow':'关注','Unfollow':'取消关注','Edit profile':'编辑个人资料','Popular repositories':'热门仓库','Pinned repositories':'置顶仓库','Customize your pins':'自定义置顶内容','Find a repository…':'查找仓库…','Find a repository...':'查找仓库…','Type / to search':'输入 / 搜索','Search or jump to…':'搜索或跳转至…','Search or jump to...':'搜索或跳转至…','Search repositories':'搜索仓库','Search issues':'搜索议题','Search pull requests':'搜索拉取请求','Search code':'搜索代码','Search files':'搜索文件','Search branches':'搜索分支','Search tags':'搜索标签','Filter by author':'按作者筛选','Filter by label':'按标签筛选','No results found':'未找到结果','No results':'无结果','No description, website, or topics provided.':'未提供描述、网站或主题。','No releases published':'尚未发布发行版本','No packages published':'尚未发布软件包','No contributors':'暂无贡献者','View all releases':'查看所有发行版本','View all branches':'查看所有分支','View all tags':'查看所有标签','View all commits':'查看所有提交','Skip to content':'跳转至内容','Toggle navigation':'切换导航','Open menu':'打开菜单','Close menu':'关闭菜单','Show navigation menu':'显示导航菜单','Copied!':'已复制！','Copy to clipboard':'复制到剪贴板','Go to top':'返回顶部','Learn more':'了解更多','Get started':'开始使用'
+    }));
+    const placeholders = new Map([...labels].filter(([k])=>/^(Search|Find a repository|Type \/)/.test(k)));
+    const excluded = [
+      'script','style','template','noscript','svg','canvas','pre','code','kbd','samp','textarea','select','option','[contenteditable]:not([contenteditable="false"])','[role="textbox"]','[role="option"]','[role="treeitem"]','[role="tree"]','[role="combobox"]',
+      '.markdown-body','.comment-body','.js-comment-body','.timeline-comment','.js-discussion','.discussion-timeline','.commit-message','.commit-title','.js-commit-title','.blob-wrapper','.blob-code','.file-content','.react-code-text','.CodeMirror','.monaco-editor','.cm-editor','.js-file-line-container','[data-testid="blob-viewer"]','[data-testid="file-tree"]','[data-testid*="file-name"]','[data-testid*="issue-title"]','[data-testid*="repository-name"]','[data-testid*="branch-name"]','[data-testid*="commit-message"]','[data-testid*="repo-name"]','[data-testid*="breadcrumb"]','[aria-label*="breadcrumb" i]','.breadcrumb','.AppHeader-context','.AppHeader-context-item','.Header-link[aria-label="Homepage"]','.js-navigation-item','.react-directory-row','.js-issue-row','.Box-row','.issue-list-item','.repository-content .file-navigation .branch-select-menu','[data-testid="branch-picker"]','[data-testid="ref-selector"]','[data-testid="ref-selector-button"]','[data-testid="branch-selector"]','button[aria-label*="branch" i]','[data-testid*="branch-picker"]','[data-testid*="branch-name"]','[data-testid="repo-title"]','[data-testid="issue-title"]','[data-testid="pull-request-title"]','.gh-header-title','.release-entry .markdown-body','.release-header .Link--primary','.user-mention','.author','[data-hovercard-type="user"]','[data-hovercard-type="repository"]'
+    ].join(',');
+    // Navigation labels and action controls; do not translate arbitrary links or headings in main content.
+    const nav = '#repository-container-header nav, #repo-content-turbo-frame nav[aria-label="Repository"], .UnderlineNav, .tabnav-tabs, .AppHeader-globalBar, .AppHeader-globalUser-nav, .Header, [data-testid="global-navigation"], [data-testid="repository-navigation"], [aria-label="Global navigation"], [aria-label="Repository navigation"], [aria-label="Repository"], [aria-label="Settings"], .settings-sidebar, .pagehead-tabs';
+    const sections = '.BorderGrid-cell > h2,.BorderGrid-cell > h3,.Layout-sidebar h2,.Layout-sidebar h3,.release-header .Label,.file-navigation .btn,.subnav .subnav-item,.js-repo-nav li > a,[data-testid="repository-sidebar"] h2,[data-testid="repository-sidebar"] h3,[data-testid="releases-list"] h2';
+    const control = 'button,summary,[role="button"],[role="tab"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],input[placeholder],.btn,.Button';
+    const navSelectors = nav.split(',').map(s=>s.trim());
+    const selector = [control,sections,...navSelectors.map(s=>s+' a'),...navSelectors.map(s=>s+' [role="link"]')].join(',');
+    const protectedNode = e => !e || !!e.closest(excluded);
+    // Extra guard: links with an unknown destination in menus are often repo/user names.
+    function safeCandidate(e){
+      if (protectedNode(e)) return false;
+      if (e.matches('a,[role="link"]')) {
+        if (e.closest('.AppHeader-context,.Header-item--full,.js-user-profile-following-toggle')) return false;
+        const href=e.getAttribute('href');
+        if(href && e.matches('a')) {
+          try {
+            const url=new URL(href,location.href);
+            if(url.origin!==location.origin) return false;
+            const segments=url.pathname.split('/').filter(Boolean);
+            const dest=segments[segments.length-1]||'';
+            if(segments.length===2 && !['settings','orgs','users','notifications','search','topics','account','login','signup','explore','marketplace','codespaces','sponsors','features','dashboard','issues','pulls','projects','stars'].includes(segments[0]) && !e.closest('#repository-container-header nav,.UnderlineNav,.js-repo-nav')) return false;
+            if(segments.length>=3 && /\/(?:blob|tree|commit)\//.test(url.pathname)) return false;
+            if(segments.length===1 && !['','dashboard','issues','pulls','projects','settings','notifications','explore','marketplace','codespaces','sponsors','topics','trending','collections','search','login','signup','logout','new','new-project','organizations','account','stars','copilot','agents','features','orgs','apps'].includes(dest) && !e.closest('.settings-sidebar')) return false;
+          } catch (_) {return false;}
+        }
+      }
+      return true;
+    }
+    const written = new WeakMap();
+    function translateText(node, owner){
+      const parent=node.parentElement;
+      if (!parent || protectedNode(parent) || parent.closest(selector)!==owner) return;
+      const raw=node.nodeValue; if(!raw) return;
+      const key=raw.trim(); if(!key || key.length>100) return;
+      const zh=labels.get(key); if(!zh) return;
+      const out=raw.replace(key,zh); if(out===raw) return;
+      written.set(node,out); node.nodeValue=out;
+    }
+    function translate(e){
+      if(!safeCandidate(e)) return;
+      if(e.matches('input[placeholder]')) {
+        // Only search placeholders, never value or text typed by the user.
+        const old=e.getAttribute('placeholder'), zh=placeholders.get(old);
+        if(zh && !e.matches('[type="password"]')) e.setAttribute('placeholder',zh);
+        return;
+      }
+      const walker=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);
+      let n; while((n=walker.nextNode())) translateText(n,e);
+    }
+    const pending=new Set(); let timer=0;
+    function queue(e){
+      if(!e || !e.isConnected || protectedNode(e))return;
+      // Collapse overlapping mutation roots; cap large batches.
+      for(const p of pending) {if(p.contains(e))return; if(e.contains(p))pending.delete(p);}
+      pending.add(e);
+      if(pending.size>100){pending.clear();pending.add(document.body);}
+    }
+    function flush(){
+      timer=0;if(document.hidden)return;
+      const candidates=new Set();
+      for(const root of pending){
+        if(!root.isConnected || protectedNode(root))continue;
+        const own=root.closest(selector);if(own)candidates.add(own);
+        root.querySelectorAll(selector).forEach(e=>candidates.add(e));
+      }
+      pending.clear();for(const e of candidates)if(e.isConnected)translate(e);
+    }
+    function schedule(){if(!timer&&!document.hidden&&pending.size)timer=setTimeout(flush,60);}
+    queue(document.body);flush();
+    const observer=new MutationObserver(records=>{
+      for(const r of records){
+        if(r.type==='characterData'){
+          if(written.get(r.target)===r.target.nodeValue){written.delete(r.target);continue;}
+          queue(r.target.parentElement);
+        }else{
+          // Removed children can reveal a previously split control label.
+          const parent=r.target.nodeType===1?r.target:r.target.parentElement;
+          if(parent?.closest(selector))queue(parent);
+          for(const n of r.addedNodes)queue(n.nodeType===1?n:n.parentElement);
+        }
+      }
+      schedule();
+    });
+    observer.observe(document.documentElement,{childList:true,subtree:true,characterData:true});
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();});
+    // GitHub uses Turbo navigation; handle cached pages and in-place view replacements.
+    document.addEventListener('turbo:load',()=>{queue(document.body);schedule();});
+    return;
+  }
   // V2.3: Baidu Baike article cleanup. Independent from search result layout and GM APIs.
   // The three stable IDs were verified against the user's saved Baike HTML.
   if (location.hostname === 'baike.baidu.com' && location.pathname.startsWith('/item/')) {
@@ -507,6 +631,8 @@
   }
   // V2.4: local release notes. No startup requests or update popups.
   const AC_RELEASES = [
+  ["2.5.1", "百度顶部布局修复", ["修复桌面单列居中时分类导航与首条搜索结果重叠。", "恢复导航正常高度计算并增加20px底部留白，保留原有搜索框居中及滚动固定导航。"]],
+  ["2.5", "GitHub 界面汉化", ["新增 GitHub 常见导航、操作按钮、发行版本及设置页面的本地简体中文汉化。", "动态页面增量汉化；独立开关默认开启，保留仓库内容、代码及用户输入。"]],
   ["2.4.7", "搜索入口与百度居中布局优化", ["从综合搜索快捷栏移除搜狗入口。", "修复百度桌面单列居中模式下，搜索框及顶部分类导航未与结果列对齐的问题。"]],
   ["2.4.6", "移动端翻页与百度域名适配", ["新增 Bing 手机搜索自动翻页，支持原生下一页及更多结果。", "适配 mc.baidu.com 和编码后的搜索路径，恢复净化、快捷切换与百度翻页。"]],
   ["2.4.5", "Google 移动端自动翻页", ["补充 Google 手机搜索自动翻页，支持可识别的下一页链接及原生更多结果按钮。", "追加结果重新净化，保留百度翻页及原有权限。"]],
@@ -2018,6 +2144,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
             <section class="pane" data-pane="about" hidden>
               <div class="about-head"><strong>搜索净化 · Search Clean</strong><span id="aboutVersion"></span><small>原作者 AC · 维护者 LuQiRay（陆柒） · GPL-3.0-only</small></div>
               <div class="group about-links">
+                <label class="setting"><span><strong>GitHub 界面汉化</strong><small id="githubZhStatus">默认开启；修改后在 GitHub 刷新页面生效</small></span><input class="switch" id="githubZh" type="checkbox" disabled checked></label>
                 <div class="setting"><span><strong>手动检查更新</strong><small>仅点击时连接 GitHub，不自动安装</small></span><button class="secondary" id="checkRelease" type="button">检查更新</button></div>
                 <div class="update-result"><p id="releaseStatus" role="status" aria-live="polite">尚未检查更新</p><a id="releaseInstall" hidden href="https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js" target="_blank" rel="noopener noreferrer">打开新版安装地址 ↗</a></div>
                 <a class="setting" href="https://github.com/LuQiRay/Luqi-UserScripts" target="_blank" rel="noopener noreferrer">GitHub 项目主页 <span>↗</span></a>
@@ -2065,6 +2192,16 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       const siteKey = engine === 'google_scholar' ? 'google' : engine === 'baidu_xueshu' ? 'baidu' : engine;
       $('#engine').textContent = (names[engine] || engine) + ' · V' + AC_VERSION + ' · LuQi UserScripts' + (acMobile && acMobileEngines.includes(engine) ? ' · 移动端' : '');
       $('#aboutVersion').textContent='V'+AC_VERSION;
+      const githubZh=$('#githubZh'), githubZhStatus=$('#githubZhStatus');
+      const readGithubZh=async()=>{try{githubZh.checked=(await acStorage.getValue('ACGitHubChinese',true))!==false;githubZh.disabled=false;}catch(_){githubZhStatus.textContent='无法读取汉化设置';}};
+      readGithubZh();
+      githubZh.addEventListener('change',async()=>{
+        const desired=githubZh.checked; githubZh.disabled=true;
+        try{await acStorage.setValue('ACGitHubChinese',desired);githubZhStatus.textContent='已保存；刷新 GitHub 页面生效';}
+        catch(_){githubZh.checked=!desired;githubZhStatus.textContent='保存失败，请重试';}
+        finally{githubZh.disabled=false;}
+      });
+      acListen('ACGitHubChinese',()=>readGithubZh());
       for(const [version,title,items] of AC_RELEASES){
         const detail=document.createElement('details');detail.open=version===AC_VERSION;
         const summary=document.createElement('summary');summary.textContent='V'+version+' — '+title;
@@ -3462,6 +3599,10 @@ body[data-ac-desktop-center="baidu"] #head .s_form_wrapper{box-sizing:border-box
 body[data-ac-desktop-center="baidu"] #head #result_logo{position:absolute!important;left:13px!important;top:0!important;float:none!important;margin:17px 0 0!important;}
 body[data-ac-desktop-center="baidu"] #head #main-wrapper{position:absolute!important;left:var(--ac-baidu-result-center,50vw)!important;top:0!important;transform:translateX(-50%)!important;float:none!important;margin:15px 0 8px!important;width:min(748px,calc(100vw - 48px))!important;max-width:calc(100vw - 48px)!important;}
 body[data-ac-desktop-center="baidu"] #s_tab{box-sizing:border-box!important;width:100vw!important;max-width:100vw!important;padding-left:0!important;}
+/* Keep the normal-flow tab row's height separate from its top padding.
+   Baidu uses a 33px content height plus 65–68px header padding.
+   Fixed tabs keep their native height/scroll behavior. */
+body[data-ac-desktop-center="baidu"] #s_tab:not(.s-tab-fixed){box-sizing:content-box!important;height:auto!important;min-height:36px!important;padding-top:76px!important;padding-bottom:20px!important;}
 body[data-ac-desktop-center="baidu"] #s_tab .s_tab_inner.s-old-tag{position:relative!important;left:var(--ac-baidu-result-center,50vw)!important;transform:translateX(-50%)!important;margin-left:0!important;}
 /* Native rich cards keep their width, grid, flex and image/text geometry. */
 body[data-ac-desktop-center="baidu"] #content_right{display:none!important;}
