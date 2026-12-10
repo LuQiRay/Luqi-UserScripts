@@ -1,17 +1,12 @@
 // ==UserScript==
 // @name  搜索净化
-// @name:en  Search Clean
-// @name:zh  搜索净化
-// @name:ja  検索クリーン
 // @description  搜索结果美化、广告过滤、域名屏蔽、链接直达；桌面多列布局、手机自适应单列，内置设置面板与搜索引擎快捷切换，支持百度百科词条页净化。
-// @description:en  Clean search results, ad filtering, domain blocking, direct links and in-page settings. Desktop layouts, responsive mobile cards, quick engine switching and Baidu Baike article cleanup.
-// @description:ja  検索結果の整理、広告・ドメインのフィルタリング、リンクの最適化、ページ内設定、百度百科の記事ページの整理。
 // @icon       https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/search-clean.png
 // @author     AC
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-end
-// @version  2.4.6
+// @version  2.4.7
 // @homepageURL https://github.com/LuQiRay/Luqi-UserScripts
 // @supportURL  https://github.com/LuQiRay/Luqi-UserScripts/issues
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
@@ -392,6 +387,7 @@
 // @grant    GM_addValueChangeListener
 // @grant    unsafeWindow
 // @namespace https://github.com/LuQiRay/Luqi-UserScripts
+// @notes      2.4.7: 移除搜狗快捷入口，修复百度单列布局下搜索框与导航栏未居中。
 // @notes      2.4.6: Bing 移动端自动翻页及 mc.baidu.com 搜索净化适配。
 // @notes      2.4.5: 新增 Google 移动端自动翻页适配。
 // @notes      2.4.3: 隐藏百度桌面搜索页新增的“下载百度App”右侧推广。
@@ -511,6 +507,7 @@
   }
   // V2.4: local release notes. No startup requests or update popups.
   const AC_RELEASES = [
+  ["2.4.7", "搜索入口与百度居中布局优化", ["从综合搜索快捷栏移除搜狗入口。", "修复百度桌面单列居中模式下，搜索框及顶部分类导航未与结果列对齐的问题。"]],
   ["2.4.6", "移动端翻页与百度域名适配", ["新增 Bing 手机搜索自动翻页，支持原生下一页及更多结果。", "适配 mc.baidu.com 和编码后的搜索路径，恢复净化、快捷切换与百度翻页。"]],
   ["2.4.5", "Google 移动端自动翻页", ["补充 Google 手机搜索自动翻页，支持可识别的下一页链接及原生更多结果按钮。", "追加结果重新净化，保留百度翻页及原有权限。"]],
   ["2.4.4", "性能与稳定性优化", ["后台暂停常规净化扫描，减少重复 DOM 查询和无效属性写入。", "优化移动端嵌套结果识别及批处理，保留原有功能。"]],
@@ -3407,7 +3404,27 @@ html body[data-ac-baidu-desktop-clean] #content_bottom :is([tpl="app/rs"],#rs,#r
     if (acMobile || !isSearch || !cfg.enableCSS || !cfg.adsStyleEnable || Number(cfg.adsStyleMode) !== 2) {
       body.removeAttribute('data-ac-desktop-center');
       body.removeAttribute('data-ac-center-sidebar');
+      if (body.style.getPropertyValue('--ac-baidu-result-center')) body.style.removeProperty('--ac-baidu-result-center');
       return;
+    }
+    // Align the Baidu search field and tab row to the actual result-card column,
+    // not to #content_left's wider wrapper. This matters on the fresh desktop layout,
+    // where the visible result cards occupy only the left portion of that wrapper.
+    if (engine === 'baidu') {
+      const resultColumn = document.querySelector(
+        '#content_left > .c-container, #content_left > #double > .c-container, #content_left > .result-op, #content_left > #double > .result-op'
+      );
+      if (resultColumn) {
+        const rect = resultColumn.getBoundingClientRect();
+        if (rect.width > 0) {
+          const center = `${Math.round(rect.left + rect.width / 2)}px`;
+          if (body.style.getPropertyValue('--ac-baidu-result-center') !== center) {
+            body.style.setProperty('--ac-baidu-result-center', center);
+          }
+        }
+      }
+    } else if (body.style.getPropertyValue('--ac-baidu-result-center')) {
+      body.style.removeProperty('--ac-baidu-result-center');
     }
     if (!document.querySelector('style.AC-DesktopCenter')) {
       MyApi.addStyle(`
@@ -3439,6 +3456,13 @@ body[data-ac-desktop-center="baidu"] #content_left > #double{box-sizing:border-b
 body[data-ac-desktop-center="baidu"] #content_left > .c-container:not([data-ac-rich-result]),
 body[data-ac-desktop-center="baidu"] #content_left > #double > .c-container:not([data-ac-rich-result]){box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;float:none!important;margin-inline:0!important;}
 body[data-ac-desktop-center="baidu"] #content_left [data-ac-rich-result]{max-width:100%!important;}
+/* Align Baidu's search box and tabs to the visible result-card column. Keep the logo at the left edge. */
+body[data-ac-desktop-center="baidu"] #head .s_form.s_form_fresh,
+body[data-ac-desktop-center="baidu"] #head .s_form_wrapper{box-sizing:border-box!important;width:100vw!important;max-width:100vw!important;padding:0!important;position:relative!important;}
+body[data-ac-desktop-center="baidu"] #head #result_logo{position:absolute!important;left:13px!important;top:0!important;float:none!important;margin:17px 0 0!important;}
+body[data-ac-desktop-center="baidu"] #head #main-wrapper{position:absolute!important;left:var(--ac-baidu-result-center,50vw)!important;top:0!important;transform:translateX(-50%)!important;float:none!important;margin:15px 0 8px!important;width:min(748px,calc(100vw - 48px))!important;max-width:calc(100vw - 48px)!important;}
+body[data-ac-desktop-center="baidu"] #s_tab{box-sizing:border-box!important;width:100vw!important;max-width:100vw!important;padding-left:0!important;}
+body[data-ac-desktop-center="baidu"] #s_tab .s_tab_inner.s-old-tag{position:relative!important;left:var(--ac-baidu-result-center,50vw)!important;transform:translateX(-50%)!important;margin-left:0!important;}
 /* Native rich cards keep their width, grid, flex and image/text geometry. */
 body[data-ac-desktop-center="baidu"] #content_right{display:none!important;}
 body[data-ac-desktop-center="duck"] #react-layout .serp__results:has(.react-results--main),
@@ -5463,7 +5487,6 @@ module.exports = QRCode;
       {"group":0,"id":"google","label":"Google","mark":"G","color":"#4285f4","url":"https://www.google.com/search","param":"q"},
       {"group":0,"id":"bing","label":"必应","mark":"b","color":"#087e8b","url":"https://www.bing.com/search","param":"q"},
       {"group":0,"id":"baidu","label":"百度","mark":"百","color":"#315efb","url":"https://www.baidu.com/s","param":"wd"},
-      {"group":0,"id":"sogou","label":"搜狗","mark":"搜","color":"#e64a19","url":"https://www.sogou.com/web","param":"query"},
       {"group":0,"id":"duck","label":"DuckDuckGo","mark":"D","color":"#c84927","url":"https://duckduckgo.com/","param":"q"},
       {"group":0,"id":"yandex","label":"Yandex","mark":"Y","color":"#d62d20","url":"https://yandex.com/search/","param":"text"},
       {"group":0,"id":"brave","label":"Brave","mark":"B","color":"#e75b26","url":"https://search.brave.com/search","param":"q"},
