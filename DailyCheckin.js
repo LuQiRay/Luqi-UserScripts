@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         每日签到集合 · 陆柒
 // @namespace    Luqi.DailyCheckin
-// @version      1.4.0
-// @description  WorkBuddy、V2EX、WPS 灵犀、恩山论坛、什么值得买自动签到集合，统一登录诊断与飞书卡片通知
+// @version      1.4.4
+// @description  WorkBuddy、V2EX、WPS 灵犀、恩山论坛、吾爱破解、网易云音乐、卡饭论坛自动签到集合，统一登录诊断与通知
 // @author       陆柒（集合整合）；WorkBuddy 原作者 kfcsiko；WPS 灵犀原作者 tfsn20 (MIT)
 // @crontab      * 8-23 once * *
 // @grant        GM_xmlhttpRequest
@@ -20,7 +20,10 @@
 // @connect      account.kdocs.cn
 // @connect      www.right.com.cn
 // @connect      right.com.cn
-// @connect      zhiyou.smzdm.com
+// @connect      www.52pojie.cn
+// @connect      52pojie.cn
+// @connect      music.163.com
+// @connect      bbs.kafan.cn
 // ==/UserScript==
 
 /* ==UserConfig==
@@ -30,7 +33,7 @@ Config:
         description: 登录诊断仅查询状态，不领取奖励；单站模式仅执行指定站点；测试完成后请切回正常签到。
         type: select
         default: 正常签到
-        values: [正常签到, 仅检测登录状态, 仅检测 什么值得买登录, 仅执行 WorkBuddy, 仅执行 V2EX, 仅执行 WPS 灵犀, 仅执行恩山论坛, 仅执行 什么值得买, 仅测试通知]
+        values: [正常签到, 仅检测登录状态, 仅执行 WorkBuddy, 仅执行 V2EX, 仅执行 WPS 灵犀, 仅执行恩山论坛, 仅执行吾爱破解, 仅执行网易云音乐, 仅执行卡饭论坛, 仅测试通知]
     WorkBuddy:
         title: WorkBuddy 签到
         type: select
@@ -64,9 +67,21 @@ Config:
         type: select
         default: www.right.com.cn
         values: [www.right.com.cn, right.com.cn]
-    SMZDM:
-        title: 什么值得买签到
-        description: 使用当前浏览器已登录的什么值得买网页会话，不收集或保存 Cookie；建议登录 www.smzdm.com 后运行。
+    Wuaipojie:
+        title: 吾爱破解签到
+        description: 复用当前浏览器已登录会话；若论坛触发 JavaScript/WAF 验证，脚本会停止并报告受限，不调用第三方签名服务。
+        type: select
+        default: 开启
+        values: [开启, 关闭]
+    Netease:
+        title: 网易云音乐签到
+        description: 使用当前浏览器已登录的网易云音乐会话；分别执行网页端与移动端签到，不读取或保存 Cookie。
+        type: select
+        default: 开启
+        values: [开启, 关闭]
+    Kafan:
+        title: 卡饭论坛签到
+        description: 复用当前浏览器已登录的卡饭论坛会话；只在签到图标显示未签到时提交。
         type: select
         default: 开启
         values: [开启, 关闭]
@@ -237,7 +252,7 @@ function feishuCard(title, content, meta) {
     elements.push({tag:"div",text:{tag:"lark_md",content:`**${STATE_LABEL[row.state] || row.state} · ${row.name}**`}});
     elements.push(div(row.message));
   }
-  elements.push({tag:"hr"},div("执行时间：" + (meta?.time || beijingTime()) + "\nLuQI · v1.4.0"));
+  elements.push({tag:"hr"},div("执行时间：" + (meta?.time || beijingTime()) + "\nLuQI · v1.4.4"));
   return {msg_type:"interactive",card:{config:{wide_screen_mode:true},header:{template:meta?.failed ? "orange" : meta?.test || meta?.diagnostic ? "blue" : "green",title:{tag:"plain_text",content:title}},elements}};
 }
 
@@ -514,7 +529,8 @@ function isChallenge(r) {
 function v2Origin(){return "https://"+getConfig("V2EXHost","www.v2ex.com",["www.v2ex.com","v2ex.com"]);}
 function v2Daily(){return v2Origin()+"/mission/daily";}
 function v2Get(url) {
-  return safeRequest("V2EX "+(url.includes("/redeem?")?"领取":"每日任务"),{method:"GET",url,
+  const label = url.includes("/redeem?") ? "领取" : url.endsWith("/balance") ? "账户余额" : "每日任务";
+  return safeRequest("V2EX "+label,{method:"GET",url,
     headers:{Accept:"text/html,application/xhtml+xml",Referer:v2Daily()}});
 }
 function v2Parse(r) {
@@ -529,18 +545,65 @@ function v2Parse(r) {
   const done=/每日登录奖励已(?:领取|发放)|已成功领取每日登录奖励|今天的登录奖励已经领取过了/.test(text);
   return {state:done?"already":token?"ready":"unknown",token:token&&token[1],streak:streak&&streak[1],reward:reward&&reward[1]};
 }
+function v2BalanceFromHTML(html) {
+  const source=String(html||"");
+  let values=[];
+  // 首选 DOM 解析，读取 V2EX 余额页中的三个 balance_area 数值。
+  try {
+    if(typeof DOMParser!=="undefined") {
+      const doc=new DOMParser().parseFromString(source,"text/html");
+      values=Array.from(doc.querySelectorAll("div.balance_area.bigger")).map(node=>{
+        const direct=Array.from(node.childNodes||[]).filter(child=>child.nodeType===3)
+          .map(child=>String(child.nodeValue||"").trim()).filter(Boolean).join(" ");
+        return (direct||node.textContent||"").replace(/\s+/g," ").trim();
+      }).filter(Boolean);
+    }
+  } catch (_) { values=[]; }
+  // DOMParser 不可用时回退到余额页的原始 HTML 结构。
+  if(values.length<2) {
+    const matches=source.matchAll(/<div\b(?=[^>]*class=["'][^"']*\bbalance_area\b[^"']*\bbigger\b[^"']*["'])[^>]*>([\s\S]*?)<\/div>/gi);
+    values=Array.from(matches).map(match=>match[1].replace(/<[^>]*>/g," ")
+      .replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&")
+      .replace(/\s+/g," ").trim()).filter(Boolean);
+  }
+  values=values.map(value=>value.replace(/,/g,"").trim());
+  if(values.length===2)values.unshift("0");
+  if(values.length<3 || values.slice(0,3).some(value=>!/^\d+(?:\.\d+)?$/.test(value)))return null;
+  return {gold:values[0],silver:values[1],copper:values[2]};
+}
+async function v2BalanceInfo(label="领取后余额") {
+  try {
+    const page=await v2Get(v2Origin()+"/balance");
+    if(page.status<200||page.status>=300||isLoginPage(page)||isChallenge(page)) {
+      log("V2EX 余额读取未成功，不影响签到结果", "warn");
+      return `\n${label}：暂未获取`;
+    }
+    const balance=v2BalanceFromHTML(page.html);
+    if(!balance) {
+      log("V2EX 余额页未识别到金币/银币/铜币数值", "warn");
+      return `\n${label}：暂未获取（余额页面结构可能已变化）`;
+    }
+    return `\n${label}：${balance.gold} 金币 · ${balance.silver} 银币 · ${balance.copper} 铜币`;
+  } catch (_) {
+    log("V2EX 余额读取异常，不影响签到结果", "warn");
+    return `\n${label}：暂未获取`;
+  }
+}
 function v2Info(p){return p.streak?`\n连续签到：${p.streak} 天`:"";}
 function v2Failure(p){return result(p.state==="login"?"login":p.state==="blocked"?"blocked":"failed",(p.state==="login"?"未取得登录会话，请在当前浏览器登录并确认域名":p.message||"未识别领取入口或已签到标记，请核对网页")+"\n"+v2Daily());}
 async function checkV2EX(diagnostic=false){
   const first=v2Parse(await v2Get(v2Daily()));
-  if(diagnostic && ["ready","already"].includes(first.state))return result("ready","登录状态有效；"+(first.state==="already"?"今日已领取":"今日待领取")+v2Info(first));
-  if(first.state==="already")return result("already","今日已领取"+v2Info(first));
+  if(diagnostic && ["ready","already"].includes(first.state)) {
+    const balance=await v2BalanceInfo("当前余额");
+    return result("ready","登录状态有效；"+(first.state==="already"?"今日已领取":"今日待领取")+v2Info(first)+balance);
+  }
+  if(first.state==="already")return result("already","今日已领取"+v2Info(first)+await v2BalanceInfo("当前余额"));
   if(first.state!=="ready")return v2Failure(first);
   const redeem=v2Parse(await v2Get(v2Origin()+"/mission/daily/redeem?once="+first.token));
   if(["login","blocked"].includes(redeem.state))return v2Failure(redeem);
-  if(redeem.state==="already")return result("success","领取已确认\n本次奖励："+(redeem.reward?`+${redeem.reward} 铜币`:"接口未返回")+v2Info(redeem));
+  if(redeem.state==="already")return result("success","领取已确认\n本次奖励："+(redeem.reward?`+${redeem.reward} 铜币`:"接口未返回")+v2Info(redeem)+await v2BalanceInfo("领取后余额"));
   const verify=v2Parse(await v2Get(v2Daily()));
-  if(verify.state==="already")return result("success","领取已确认（铜币数未返回）"+v2Info(verify));
+  if(verify.state==="already")return result("success","领取已确认（铜币数未返回）"+v2Info(verify)+await v2BalanceInfo("领取后余额"));
   return v2Failure(verify);
 }
 
@@ -677,7 +740,7 @@ async function checkEnshan(diagnostic=false){
   const base=enshanOrigin();
   const signPage=base+"/erling_qd-sign_in.html";
   const page=await enshanGet(signPage,"打开签到页面",base+"/forum.php");
-  if(enshanChallenge(page))return result("blocked","恩山触发阿里云 ESA/人机验证，请先在正常浏览器打开论坛并完成人工验证；脚本不会尝试绕过验证");
+  if(enshanChallenge(page))return result("blocked",`恩山签到页访问受限（HTTP ${page.status}），请在正常浏览器打开签到页并完成网站要求的验证，再运行脚本。若仍受限，请直接在网页签到。\n${signPage}`);
   if(page.status===403||page.status===429||page.status===521)return result("blocked",`恩山访问受限（HTTP ${page.status}），请稍后在网页端检查`);
   if(page.status<200||page.status>=300)return result("failed",`恩山签到页面请求失败：HTTP ${page.status}${page.error?"，"+page.error:""}`);
   if(enshanLogin(page))return result("login","未检测到有效的恩山论坛登录会话，请在当前浏览器登录后再运行\n"+base+"/forum.php");
@@ -700,7 +763,7 @@ async function checkEnshan(diagnostic=false){
     },
     data:"formhash="+encodeURIComponent(formhash)
   });
-  if(enshanChallenge(submitted))return result("blocked","签到提交时触发恩山人机验证，请先在正常浏览器完成验证后重试");
+  if(enshanChallenge(submitted))return result("blocked","签到提交时触发恩山人机验证，请在正常浏览器完成验证与签到，再运行脚本查询状态。\n"+signPage);
   if(enshanLoginResponse(submitted))return result("login","提交签到时登录会话失效，请重新登录恩山论坛");
   let json=submitted.body;
   const responseText=json?.message||json?.msg||enshanText(submitted.html);
@@ -728,132 +791,256 @@ async function checkEnshan(diagnostic=false){
 }
 
 
-// 什么值得买：使用网页端签到接口，复用 ScriptCat 当前浏览器已登录会话。
-// 只访问 zhiyou.smzdm.com 的当前用户信息和每日签到接口，不读取、保存或输出 Cookie。
-const SMZDM_ORIGIN = "https://zhiyou.smzdm.com";
-function smzdmPayload(r){
-  if(r && r.body && typeof r.body === "object") return r.body;
-  const raw=String(r?.html||"").trim();
-  if(!raw)return null;
-  try{return JSON.parse(raw);}catch(_){}
-  // 兼容接口返回 JSONP 包装的情况。
-  const match=raw.match(/^[^(]*\(\s*(\{[\s\S]*\})\s*\)\s*;?$/);
-  if(match){try{return JSON.parse(match[1]);}catch(_){}}
-  return null;
+// 吾爱破解（Discuz）：只复用脚本猫当前浏览器已有会话。
+// 不读取/保存 Cookie，不调用第三方签名服务；遇到论坛 WAF/JS 验证时停止，不尝试绕过。
+const WUAIPOJIE_ORIGIN = "https://www.52pojie.cn";
+const WUAIPOJIE_HOME = WUAIPOJIE_ORIGIN + "/";
+const WUAIPOJIE_APPLY = WUAIPOJIE_ORIGIN + "/home.php?mod=task&do=apply&id=2&referer=%2F";
+function wuaipojieText(html){
+  return String(html||"")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi," ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi," ")
+    .replace(/<[^>]*>/g," ")
+    .replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&")
+    .replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'")
+    .replace(/&lt;/gi,"<").replace(/&gt;/gi,">")
+    .replace(/\s+/g," ").trim();
 }
-function smzdmGet(url,label){
-  return safeRequest("什么值得买 "+label,{method:"GET",url,timeout:20000,
-    headers:{Accept:"application/json, text/javascript, */*; q=0.01",Referer:"https://www.smzdm.com/","Cache-Control":"no-cache"}});
+function wuaipojieChallenge(r){
+  const raw=String(r?.html||"")+" "+String(r?.finalUrl||"");
+  return [403,429,521].includes(Number(r?.status)) ||
+    /Please enable JavaScript and refresh the page|waf_zw_verify|wzws_sid|请开启JavaScript|JavaScript验证|安全验证|人机验证|滑动验证|访问验证/i.test(raw);
 }
-function smzdmRoot(payload){
-  if(!payload || typeof payload!=="object")return {};
-  return payload.data && typeof payload.data==="object" ? payload.data : payload;
+function wuaipojieLogin(r){
+  if(Number(r?.status)===401 || isLoginPage(r||{}))return true;
+  const raw=String(r?.html||"");
+  const text=wuaipojieText(raw);
+  if(/member\.php\?mod=logging(?:&amp;|&)action=login|您需要先登录才能继续本操作|你要查看的页面需要先登录|请先登录|登录信息失效|需要登录后才能/i.test(raw+" "+text))return true;
+  // Discuz 登录页常见按钮标记，仅作为辅助判断。
+  if(/<button\b[^>]*class=["'][^"']*\bpn\b[^"']*\bvm\b/i.test(raw))return true;
+  return false;
 }
-function smzdmError(payload){
-  return String(payload?.error_msg ?? payload?.msg ?? payload?.message ?? "");
+function wuaipojieSignState(html){
+  const tags=String(html||"").match(/<img\b[^>]*>/gi)||[];
+  const relevant=tags.filter(tag=>/class=["'][^"']*\bqq_bind\b/i.test(tag));
+  if(relevant.some(tag=>/wbs\.png(?:[?#&]|["'])/i.test(tag)))return "already";
+  if(relevant.some(tag=>/qds\.png(?:[?#&]|["'])/i.test(tag)))return "pending";
+  return "unknown";
 }
-function smzdmCode(payload){
-  return payload?.error_code ?? payload?.code ?? payload?.data?.error_code;
+function wuaipojieMessage(html){
+  const source=String(html||"");
+  const match=source.match(/<div\b[^>]*id=["']messagetext["'][^>]*>([\s\S]*?)<\/div>/i);
+  return wuaipojieText(match?match[1]:source).slice(0,360);
 }
-function smzdmLoginError(r,payload){
-  if(r?.status===401)return true;
-  const msg=smzdmError(payload);
-  return /请先登录|请登录|未登录|登录失效|登录过期|重新登录|cookie.{0,8}过期|sess.{0,8}失效/i.test(msg) || isLoginPage(r||{});
+function wuaipojieRequest(label,options){
+  const {referer,...requestOptions}=options;
+  return safeRequest("吾爱破解 "+label,{...requestOptions,timeout:requestOptions.timeout||25000,
+    headers:{Accept:"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Cache-Control":"no-cache",Referer:referer||WUAIPOJIE_HOME,...(requestOptions.headers||{})}});
 }
-function smzdmBlocked(r,payload){
-  const text=String(r?.html||"")+" "+smzdmError(payload);
-  return [403,429,521].includes(Number(r?.status)) || /验证码|极验|安全验证|访问频繁|请求频繁|风控|captcha|geetest|risk control|人机验证|滑动验证/i.test(text);
+async function checkWuaipojie(diagnostic=false){
+  const home=await wuaipojieRequest("读取主页与签到状态",{method:"GET",url:WUAIPOJIE_HOME});
+  if(wuaipojieChallenge(home))return result("blocked","吾爱破解主页触发 JavaScript/WAF 验证或访问限制，请在正常浏览器完成验证后重试。\nhttps://www.52pojie.cn/");
+  if(home.status<200||home.status>=300)return result("failed",`吾爱破解主页请求失败：HTTP ${home.status}${home.error?"，"+home.error:""}`);
+  if(wuaipojieLogin(home))return result("login","未检测到有效的吾爱破解登录会话，请先在当前浏览器登录 https://www.52pojie.cn/");
+
+  const before=wuaipojieSignState(home.html);
+  if(before==="already")return result(diagnostic?"ready":"already","登录有效；今日已签到");
+  if(before==="unknown")return result("failed","已打开吾爱破解主页，但未识别到签到状态标记（qds.png / wbs.png）；为避免重复提交，本次未执行签到。请检查论坛页面结构或登录状态");
+  if(diagnostic)return result("ready","登录状态有效；今日待签到");
+
+  // 仅尝试论坛常规 Discuz 任务申请请求；若响应落入 WAF 验证页，立即停止。
+  const submitted=await wuaipojieRequest("提交每日签到",{method:"GET",url:WUAIPOJIE_APPLY,referer:WUAIPOJIE_HOME});
+  if(wuaipojieChallenge(submitted))return result("blocked","吾爱破解签到提交触发 JavaScript/WAF 验证或访问限制，请在正常浏览器完成验证与签到，再运行脚本查询状态。\nhttps://www.52pojie.cn/");
+  if(wuaipojieLogin(submitted))return result("login","提交签到时吾爱破解登录会话失效，请重新登录论坛");
+  if(submitted.status<200||submitted.status>=300)return result("failed",`吾爱破解签到请求失败：HTTP ${submitted.status}${submitted.error?"，"+submitted.error:""}`);
+
+  const message=wuaipojieMessage(submitted.html);
+  if(/您需要先登录才能继续本操作|请先登录|登录失效/i.test(message))return result("login",message||"吾爱破解登录会话失效");
+  if(/不是进行中的任务|任务已完成|今日已签到|今天已签到|已经签到|已领取|已经领取/i.test(message))return result("already",message||"今日已签到");
+
+  // 重新读取主页签到图标作为二次核验，避免仅凭 HTTP 200 误报成功。
+  const verify=await wuaipojieRequest("复查签到状态",{method:"GET",url:WUAIPOJIE_HOME});
+  if(wuaipojieChallenge(verify))return result("blocked","签到提交后复查时触发吾爱破解 WAF 验证，暂时无法确认结果；请在网页端查看签到状态");
+  if(wuaipojieLogin(verify))return result("login","签到后复查时登录会话失效，请重新登录论坛");
+  const after=wuaipojieSignState(verify.html);
+  if(after==="already")return result("success","签到成功，已通过论坛主页状态复查确认"+(message?"\n网站返回："+message:""));
+  if(after==="pending")return result("failed","提交请求已返回，但主页仍显示今日待签到；未确认成功"+(message?"\n网站返回："+message:""));
+  if(/恭喜|签到成功|已成功领取|成功获得/i.test(message))return result("success","网站返回签到成功标记"+(message?"\n"+message:""));
+  return result("failed","未能从网站响应确认签到成功；为避免误报，本次标记为失败"+(message?"\n网站返回："+message:"\n请检查吾爱破解网页端签到状态"));
 }
-function smzdmFlag(value){
-  if([true,1,"1","true"].includes(value))return true;
-  if([false,0,"0","false"].includes(value))return false;
-  return null;
+
+
+// 网易云音乐：使用官方网页接口，复用当前浏览器会话，不读取或保存 Cookie。
+// type=1 为网页端签到，type=0 为移动端签到；code=200 成功，code=-2 表示今日已签到。
+const NETEASE_ORIGIN = "https://music.163.com";
+function neteaseRequest(label, url){
+  return safeRequest("网易云音乐 "+label,{method:"GET",url,timeout:20000,
+    headers:{Accept:"application/json, text/plain, */*",Referer:NETEASE_ORIGIN+"/", "Cache-Control":"no-cache"}});
 }
-function smzdmCurrent(payload){
-  const root=smzdmRoot(payload);
-  const checkin=root.checkin || payload?.checkin || {};
-  return {
-    nickname:root.nickname || payload?.nickname || root.user?.nickname || "",
-    hasCheckin:smzdmFlag(checkin.has_checkin ?? checkin.hasCheckin),
-    days:checkin.daily_checkin_num ?? checkin.dailyCheckinNum ?? null,
-    point:root.point ?? payload?.point ?? null,
-    exp:root.exp ?? payload?.exp ?? null,
-    gold:root.gold ?? payload?.gold ?? null,
-    silver:root.silver ?? payload?.silver ?? null,
-    prestige:root.prestige ?? payload?.prestige ?? null,
-    level:root.level ?? payload?.level ?? ""
-  };
+function neteaseCodeState(r){
+  const b=r?.body||{};
+  if(r.status===401 || b.code===301 || /需要登录|请先登录|未登录|登录失效/.test(String(b.msg||b.message||"")))return "login";
+  if(r.status===403||r.status===429)return "blocked";
+  if(r.status<200||r.status>=300||!b||typeof b.code!=="number")return "failed";
+  if(b.code===200)return "success";
+  if(b.code===-2)return "already";
+  return "failed";
 }
-function smzdmSummary(info){
-  const parts=[];
-  if(info.nickname)parts.push("账号："+info.nickname);
-  if(info.point!==null&&info.point!==undefined)parts.push("积分："+info.point);
-  if(info.exp!==null&&info.exp!==undefined)parts.push("经验："+info.exp);
-  if(info.gold!==null&&info.gold!==undefined)parts.push("金币："+info.gold);
-  if(info.silver!==null&&info.silver!==undefined)parts.push("碎银："+info.silver);
-  if(info.level)parts.push("等级："+info.level);
-  if(info.days!==null&&info.days!==undefined&&info.days!=="")parts.push("累计签到："+info.days+" 天");
-  return parts.join("\n");
-}
-function smzdmCheckinResult(payload){
-  const data=smzdmRoot(payload);
-  const addPoint=data.add_point ?? data.addPoint ?? data.reward_point ?? data.reward ?? null;
-  const point=data.point ?? null;
-  const days=data.checkin_num?.daily_checkin_num ?? data.checkin_num ?? data.daily_checkin_num ?? null;
-  const exp=data.exp ?? null;
-  const gold=data.gold ?? null;
-  const silver=data.silver ?? null;
-  const parts=["签到成功"];
-  if(addPoint!==null&&addPoint!==undefined&&addPoint!=="")parts.push("本次增加：+"+addPoint+" 积分");
-  if(point!==null&&point!==undefined&&point!=="")parts.push("当前积分："+point);
-  if(days!==null&&days!==undefined&&typeof days!=="object"&&days!=="")parts.push("累计签到："+days+" 天");
-  if(exp!==null&&exp!==undefined&&exp!=="")parts.push("经验："+exp);
-  if(gold!==null&&gold!==undefined&&gold!=="")parts.push("金币："+gold);
-  if(silver!==null&&silver!==undefined&&silver!=="")parts.push("碎银："+silver);
-  return parts.join("\n");
-}
-async function checkSMZDM(diagnostic=false){
-  const currentUrl=SMZDM_ORIGIN+"/user/info/jsonp_get_current?_="+Date.now();
-  const currentResp=await smzdmGet(currentUrl,"读取账号与签到状态");
-  const currentPayload=smzdmPayload(currentResp);
-  if(smzdmBlocked(currentResp,currentPayload))return result("blocked","什么值得买接口访问受限或要求人机验证；请先在正常网页中检查账号状态，脚本不会尝试绕过验证");
-  if(smzdmLoginError(currentResp,currentPayload))return result("login","未检测到有效的网页登录会话，请在当前浏览器登录什么值得买后重试\nhttps://www.smzdm.com/");
-  if(currentResp.status<200||currentResp.status>=300)return result("failed",`读取账号状态失败：HTTP ${currentResp.status}${currentResp.error?"，"+currentResp.error:""}`);
-  if(!currentPayload)return result("failed","账号状态接口未返回可识别的 JSON 数据，可能是接口结构变化");
-  const info=smzdmCurrent(currentPayload);
-  if(info.hasCheckin===null){
-    const code=smzdmCode(currentPayload),msg=smzdmError(currentPayload);
-    if(code!==undefined&&String(code)!=="0")return result("login",msg||"网页会话未通过验证，请重新登录什么值得买");
-    return result("failed","已收到账号响应，但未找到 checkin.has_checkin 字段；为避免重复提交，本次未执行签到");
+async function checkNetease(diagnostic=false){
+  if(diagnostic){
+    const probe=await neteaseRequest("读取登录状态",NETEASE_ORIGIN+"/api/nuser/account/get");
+    if(probe.status===403||probe.status===429)return result("blocked",`网易云音乐登录状态接口访问受限：HTTP ${probe.status}`);
+    if(probe.status<200||probe.status>=300)return result("failed",`网易云音乐登录状态查询失败：HTTP ${probe.status}${probe.error?"，"+probe.error:""}`);
+    const body=probe.body||{};
+    if(body.code===301 || !body.profile?.userId)return result("login","未检测到有效的网易云音乐登录会话，请先在当前浏览器登录 https://music.163.com/");
+    return result("ready","登录有效："+(body.profile.nickname||"网易云账号")+"；诊断模式未触发签到");
   }
-  const profile=smzdmSummary(info);
-  if(diagnostic)return result("ready",(info.nickname?"登录有效："+info.nickname:"登录有效")+"\n今日状态："+(info.hasCheckin?"已签到":"待签到")+(profile?"\n"+profile:""));
-  if(info.hasCheckin)return result("already","今日已签到"+(info.days!==null&&info.days!==undefined?"\n累计签到："+info.days+" 天":"")+(profile?"\n"+profile:""));
+  const endpoints=[{type:1,name:"网页端",exp:2},{type:0,name:"移动端",exp:3}];
+  const outcomes=[];
+  for(const item of endpoints){
+    const r=await neteaseRequest(item.name+"签到",NETEASE_ORIGIN+"/api/point/dailyTask?type="+item.type);
+    const state=neteaseCodeState(r), body=r.body||{};
+    if(state==="login")return result("login",item.name+"签到时登录会话无效，请重新登录网易云音乐");
+    if(state==="blocked")return result("blocked",item.name+"签到接口访问受限：HTTP "+r.status);
+    if(state==="failed"){
+      outcomes.push({name:item.name,state,message:String(body.msg||body.message||r.error||("HTTP "+r.status+"，code="+(body.code??"未知")))});
+    }else{
+      const point=typeof body.point==="number"?body.point:null;
+      outcomes.push({name:item.name,state,message:state==="success"?"签到成功"+(point!==null?"，经验 +"+point:"，奖励以接口返回为准"):"今日已签到"});
+    }
+  }
+  const failed=outcomes.filter(x=>x.state==="failed");
+  const successes=outcomes.filter(x=>x.state==="success");
+  const already=outcomes.filter(x=>x.state==="already");
+  const detail=outcomes.map(x=>x.name+"："+x.message).join("\n");
+  if(failed.length)return result("failed",(successes.length||already.length?"部分签到已完成，但另一端未完成":"网易云音乐签到未完成")+"\n"+detail);
+  if(successes.length)return result("success","网页端与移动端签到流程已执行\n"+detail);
+  return result("already","网页端与移动端今日均已签到\n"+detail);
+}
 
-  const signUrl=SMZDM_ORIGIN+"/user/checkin/jsonp_checkin?_="+Date.now();
-  const signResp=await smzdmGet(signUrl,"提交每日签到");
-  const signPayload=smzdmPayload(signResp);
-  if(smzdmBlocked(signResp,signPayload))return result("blocked","签到请求触发访问限制或人机验证；请在正常网页中检查后再试");
-  if(smzdmLoginError(signResp,signPayload))return result("login","提交签到时网页登录会话失效，请重新登录什么值得买");
-  if(signResp.status<200||signResp.status>=300)return result("failed",`签到请求失败：HTTP ${signResp.status}${signResp.error?"，"+signResp.error:""}`);
-  if(!signPayload)return result("failed","签到接口未返回可识别的 JSON 数据，无法确认是否成功");
-
-  const code=smzdmCode(signPayload),msg=smzdmError(signPayload);
-  if(/已签到|已经签到|今日已签|今天已签|重复签到/.test(msg))return result("already",msg||"今日已签到");
-  if(code!==undefined&&String(code)!=="0")return result("failed","签到未成功："+(msg||("接口错误码 "+code)));
-  if(code===undefined&&!/签到成功|成功/.test(msg))return result("failed","接口没有返回明确成功标记，为避免误报未判定成功");
-
-  // 写入接口已明确返回成功；再读取一次状态作为二次核验，但读取失败不推翻成功响应。
-  let verified=null;
+// 卡饭论坛（Discuz）：#pper_a 的签到图标 wb.png 表示已签到，dk.png 表示待签到。
+const KAFAN_ORIGIN = "https://bbs.kafan.cn";
+function kafanRequest(label,url,referer){
+  return safeRequest("卡饭论坛 "+label,{method:"GET",url,timeout:20000,
+    headers:{Accept:"text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",Referer:referer||KAFAN_ORIGIN+"/"}});
+}
+function htmlAttr(tag,name){
+  const re=new RegExp("\\b"+name+"\\s*=\\s*([\\\"'])([\\s\\S]*?)\\1","i");
+  const m=String(tag||"").match(re);return m?m[2].replace(/&amp;/g,"&"):"";
+}
+function kafanChallenge(r){
+  const t=String(r?.html||"")+" "+String(r?.finalUrl||"");
+  return [403,429,521].includes(Number(r?.status))||/验证码|滑动验证|安全验证|人机验证|访问验证|请完成验证|cf-chl-|Just a moment/i.test(t);
+}
+function kafanLogin(r){
+  if(Number(r?.status)===401||isLoginPage(r||{}))return true;
+  const t=wuaipojieText(r?.html||"");
+  return /请先登录|登录后才能|您尚未登录|游客身份|登录信息已过期/.test(t);
+}
+function kafanSignInfo(html){
+  const source=String(html||"");
+  const open=source.match(/<a\b(?=[^>]*\bid=["']pper_a["'])[^>]*>/i);
+  if(!open)return null;
+  const start=source.indexOf(open[0]);
+  const tail=source.slice(start+open[0].length);
+  const end=tail.search(/<\/a\s*>/i);
+  const inner=end>=0?tail.slice(0,end):"";
+  const img=inner.match(/<img\b[^>]*>/i);
+  return {tag:open[0],inner,src:img?htmlAttr(img[0],"src"):"",href:htmlAttr(open[0],"href"),onclick:htmlAttr(open[0],"onclick")};
+}
+function kafanAlready(html){
+  const info=kafanSignInfo(html);
+  return !!(info&&/wb\.png(?:[?#]|$)/i.test(info.src));
+}
+function kafanActionUrl(info){
+  if(!info)return "";
+  let candidate=info.href;
+  if(!candidate||/^javascript:/i.test(candidate)||candidate==="#"){
+    const js=info.onclick||"";
+    const patterns=[/showWindow\s*\(\s*["'][^"']+["']\s*,\s*["']([^"']+)["']/i,/(?:window\.)?location(?:\.href)?\s*=\s*["']([^"']+)["']/i,/open\s*\(\s*["']([^"']+)["']/i];
+    for(const re of patterns){const m=js.match(re);if(m){candidate=m[1];break;}}
+  }
+  if(!candidate||/^javascript:/i.test(candidate)||candidate==="#")return "";
+  try{const u=new URL(candidate,KAFAN_ORIGIN);return u.origin===KAFAN_ORIGIN?u.href:"";}catch(_){return "";}
+}
+// 卡饭奖励：优先使用实际签到响应；积分页的经验变化仅在前后均成功读取时展示。
+// 论坛 2018-07-15 公告曾规定每日签到 +1 经验；无法核实时标记为规则参考，不冒充接口返回。
+function kafanMessage(html){
+  const raw=String(html||"");
+  const match=raw.match(/<(div|td|p)\b(?=[^>]*\bid=["']messagetext["'])[^>]*>([\s\S]*?)<\/\1\s*>/i);
+  if(match)return wuaipojieText(match[2]).slice(0,300);
+  // Discuz AJAX 通知可能以 XML/CDATA 包装 HTML。
+  const xml=raw.match(/<!\[CDATA\[([\s\S]*?)\]\]>/i);
+  if(xml){const txt=wuaipojieText(xml[1]);if(txt.length<=300)return txt;}
+  if(!/<(?:html|head|body|title)\b/i.test(raw)){
+    const txt=wuaipojieText(raw);if(txt.length<=300)return txt;
+  }
+  return "";
+}
+function kafanReward(message){
+  const text=String(message||"");
+  const patterns=[/(?:获得|奖励|增加|增加了|奖励了)\s*[:：]?\s*\+?\s*(\d+)\s*(经验(?:值)?|积分|卡币|金币|人气(?:值)?)/g,/(经验(?:值)?|积分|卡币|金币|人气(?:值)?)\s*(?:\+|增加)\s*(\d+)/g,/(?:获得|奖励|增加)\s*(经验(?:值)?|积分|卡币|金币|人气(?:值)?)\s*[:：]?\s*(\d+)/g];
+  const rewards=new Map();
+  for(let i=0;i<patterns.length;i++)for(const m of text.matchAll(patterns[i])){
+    const unit=(i===0?m[2]:m[1]).replace(/值$/,'');const value=Number(i===0?m[1]:m[2]);
+    if(Number.isSafeInteger(value)&&value>0)rewards.set(unit,value);
+  }
+  return Array.from(rewards,([unit,value])=>`+${value} ${unit}`).join(" · ");
+}
+function kafanExperience(html){
+  const raw=String(html||"");
+  // Discuz 积分列表/账户信息明确标注的经验值；不从整个论坛帖子列表猜数。
+  const regions=Array.from(raw.matchAll(/<(?:li|tr|dd)\b[^>]*>([\s\S]*?)<\/(?:li|tr|dd)\s*>/gi),m=>wuaipojieText(m[1]));
+  const values=[];
+  for(const t of regions){const m=t.match(/^经验(?:值)?\s*[:：]?\s*([\d,]+)\s*(?:点)?$/);if(m){const v=Number(m[1].replace(/,/g,""));if(Number.isSafeInteger(v)&&v>=0)values.push(v);}}
+  return values.length&&values.every(v=>v===values[0])?values[0]:null;
+}
+async function kafanExperienceInfo(){
   try{
-    const verifyResp=await smzdmGet(SMZDM_ORIGIN+"/user/info/jsonp_get_current?_="+Date.now(),"复查签到结果");
-    const verifyPayload=smzdmPayload(verifyResp);
-    if(verifyResp.status>=200&&verifyResp.status<300&&verifyPayload)verified=smzdmCurrent(verifyPayload);
-  }catch(_){}
-  const signText=smzdmCheckinResult(signPayload);
-  const verifyText=verified?.hasCheckin===true?"\n状态复查：今日已签到":verified?.hasCheckin===false?"\n状态复查：服务端暂未更新签到标记":"\n状态复查：暂未获取";
-  const finalProfile=verified?smzdmSummary(verified):"";
-  return result("success",signText+verifyText+(finalProfile?"\n"+finalProfile:""));
+    const p=await kafanRequest("查询账户经验",KAFAN_ORIGIN+"/home.php?mod=spacecp&ac=credit",KAFAN_ORIGIN+"/");
+    if(p.status<200||p.status>=300||kafanChallenge(p)||kafanLogin(p))return null;
+    return kafanExperience(p.html);
+  }catch(_){return null;}
+}
+function kafanRewardLine(message,before,after,state){
+  const reward=kafanReward(message);
+  let line="";
+  if(state==="success"){
+    if(reward)line="本次奖励："+reward+"（网站返回）";
+    else if(before!==null&&after!==null&&after>before)line=`签到期间经验变化：+${after-before}（账户前后对比）`;
+    else line="本次奖励：未核实（论坛历史规则：每日 +1 经验）";
+  }else if(state==="already")line=reward?"今日奖励："+reward+"（网站返回）":"今日奖励：未核实（论坛历史规则：每日 +1 经验）";
+  return (line?"\n"+line:"")+"\n当前经验："+(after===null?"暂未获取":after.toLocaleString("zh-CN"));
+}
+async function checkKafan(diagnostic=false){
+  const home=await kafanRequest("读取主页与签到状态",KAFAN_ORIGIN+"/");
+  if(kafanChallenge(home))return result("blocked","卡饭论坛触发验证码或访问限制，请先在正常网页完成人工验证");
+  if(home.status<200||home.status>=300)return result("failed",`卡饭论坛主页请求失败：HTTP ${home.status}${home.error?"，"+home.error:""}`);
+  if(kafanLogin(home))return result("login","未检测到有效的卡饭论坛登录会话，请先登录 https://bbs.kafan.cn/");
+  const info=kafanSignInfo(home.html);
+  if(!info)return result("failed","卡饭论坛主页未找到 #pper_a 签到入口；可能页面结构已变化或当前页面没有显示签到模块");
+  const already=kafanAlready(home.html);
+  if(diagnostic)return result("ready","登录有效；"+(already?"今日已签到":"检测到签到入口")+kafanRewardLine("",null,await kafanExperienceInfo(),already?"already":"ready"));
+  if(already)return result("already","今日已签到"+kafanRewardLine("",null,await kafanExperienceInfo(),"already"));
+  if(!/dk\.png(?:[?#]|$)/i.test(info.src))return result("failed","未识别明确的待签到图标，未提交请求");
+  const actionUrl=kafanActionUrl(info);
+  if(!actionUrl)return result("failed","未能解析同站签到链接；未提交请求");
+  const before=await kafanExperienceInfo();
+  const action=await kafanRequest("提交签到",actionUrl,KAFAN_ORIGIN+"/");
+  if(kafanChallenge(action))return result("blocked","卡饭论坛签到请求触发验证码或访问限制，请在网页端完成人工验证后重试");
+  if(kafanLogin(action))return result("login","提交卡饭签到时登录会话失效，请重新登录");
+  if(action.status<200||action.status>=300)return result("failed",`卡饭论坛签到请求失败：HTTP ${action.status}${action.error?"，"+action.error:""}`);
+  const message=kafanMessage(action.html);
+  if(/今天已经签到|今日已签到|您今天已经签到|已经签过/.test(message))return result("already","今日已签到"+kafanRewardLine(message,null,await kafanExperienceInfo(),"already"));
+  const verify=await kafanRequest("复查签到状态",KAFAN_ORIGIN+"/",actionUrl);
+  if(kafanChallenge(verify))return result("blocked","卡饭签到提交后复查时触发验证，暂时无法确认结果");
+  if(kafanLogin(verify))return result("login","卡饭签到后复查时登录会话失效");
+  if((verify.status>=200&&verify.status<300&&kafanAlready(verify.html))||/签到成功|打卡成功|成功获得/.test(message)){
+    const after=await kafanExperienceInfo();
+    return result("success","签到成功"+kafanRewardLine(message,before,after,"success"));
+  }
+  return result("failed","签到请求已发送，但未确认成功"+(message?"\n网站返回："+message.slice(0,180):""));
 }
 
 // ===== 新增站点只需添加配置、授权域名及注册项 =====
@@ -862,19 +1049,22 @@ const TASKS = [
   {id:"V2EX", name:"V2EX", run:checkV2EX},
   {id:"WPS", name:"WPS 灵犀", run:checkWPS},
   {id:"Enshan", name:"恩山论坛", run:checkEnshan},
-  {id:"SMZDM", name:"什么值得买", run:checkSMZDM},
+  {id:"Wuaipojie", name:"吾爱破解", run:checkWuaipojie},
+  {id:"Netease", name:"网易云音乐", run:checkNetease},
+  {id:"Kafan", name:"卡饭论坛", run:checkKafan},
 ];
 const STATE_LABEL = {success:"✅ 成功",already:"☑️ 已签到",ready:"✅ 登录有效",login:"🔑 登录未通过",blocked:"⚠️ 访问受限",failed:"❌ 失败",disabled:"⏸ 已关闭",skipped:"— 未选择"};
-const MODES=["正常签到","仅检测登录状态","仅检测 什么值得买登录","仅执行 WorkBuddy","仅执行 V2EX","仅执行 WPS 灵犀","仅执行恩山论坛","仅执行 什么值得买","仅测试通知"];
+const MODES=["正常签到","仅检测登录状态","仅执行 WorkBuddy","仅执行 V2EX","仅执行 WPS 灵犀","仅执行恩山论坛","仅执行吾爱破解","仅执行网易云音乐","仅执行卡饭论坛","仅测试通知"];
 async function main(){
-  const mode=getConfig("RunMode","正常签到",MODES), diagnostic=mode==="仅检测登录状态"||mode==="仅检测 什么值得买登录";
-  log("v1.4.0 开始执行，模式="+mode);
+  const rawMode=getConfig("RunMode","正常签到");
+  const mode=MODES.includes(rawMode)?rawMode:"仅检测登录状态", diagnostic=mode==="仅检测登录状态";
+  log("v1.4.4 开始执行，模式="+mode);
   if(mode==="仅测试通知"){
-    const preview=[{name:"WorkBuddy",state:"success",message:"领取成功（模拟）\n本次奖励：+100 积分\n连续签到：7 天\n剩余积分：1,280.50 积分"},{name:"V2EX",state:"already",message:"今日已领取（模拟）"},{name:"WPS 灵犀",state:"login",message:"登录未通过（模拟）"},{name:"恩山论坛",state:"success",message:"签到成功（模拟）\n本次奖励：+5 积分\n连续签到：3 天"},{name:"什么值得买",state:"success",message:"签到成功（模拟）\n本次增加：+5 积分\n累计签到：30 天"}];
+    const preview=[{name:"WorkBuddy",state:"success",message:"领取成功（模拟）\n本次奖励：+100 积分\n连续签到：7 天\n剩余积分：1,280.50 积分"},{name:"V2EX",state:"success",message:"领取成功（模拟）\n本次奖励：+20 铜币\n领取后余额：0 金币 · 12 银币 · 345 铜币"},{name:"WPS 灵犀",state:"login",message:"登录未通过（模拟）"},{name:"恩山论坛",state:"success",message:"签到成功（模拟）\n本次奖励：+5 积分\n连续签到：3 天"},{name:"吾爱破解",state:"success",message:"签到成功（模拟）\n结果以论坛实际响应为准"},{name:"网易云音乐",state:"success",message:"网页端与移动端签到成功（模拟）\n经验奖励以接口实际返回为准"},{name:"卡饭论坛",state:"success",message:"签到成功（模拟）\n本次奖励：+1 经验（模拟）\n当前经验：520（模拟）"}];
     const summary="样式预览 · 全部为模拟数据，未访问签到接口";
     await notifyWithPush("每日签到集合 · 通知测试",summary+"\n\n"+preview.map(r=>STATE_LABEL[r.state]+" · "+r.name+"\n"+r.message).join("\n\n"),false,true,{rows:preview,summary,time:beijingTime(),test:true});return "notification-test";
   }
-  const selected={"仅检测 什么值得买登录":"SMZDM","仅执行 WorkBuddy":"WorkBuddy","仅执行 V2EX":"V2EX","仅执行 WPS 灵犀":"WPS","仅执行恩山论坛":"Enshan","仅执行 什么值得买":"SMZDM"}[mode];
+  const selected={"仅执行 WorkBuddy":"WorkBuddy","仅执行 V2EX":"V2EX","仅执行 WPS 灵犀":"WPS","仅执行恩山论坛":"Enshan","仅执行吾爱破解":"Wuaipojie","仅执行网易云音乐":"Netease","仅执行卡饭论坛":"Kafan"}[mode];
   const rows=[];
   for(const task of TASKS){
     let r;
@@ -887,7 +1077,7 @@ async function main(){
   const failed=count("failed")+count("login")+count("blocked");
   const summary=(diagnostic?`登录有效 ${count("ready")} · 未通过 ${failed}`:`成功 ${count("success")} · 已签到 ${count("already")} · 失败 ${failed}`)+` · 未执行 ${count("disabled")+count("skipped")}`;
   const time=beijingTime();
-  const text=summary+"\n\n"+rows.map(r=>`${STATE_LABEL[r.state]} · ${r.name}\n${r.message}`).join("\n\n")+"\n\n执行时间："+time+"\nLuQI · v1.4.0";
+  const text=summary+"\n\n"+rows.map(r=>`${STATE_LABEL[r.state]} · ${r.name}\n${r.message}`).join("\n\n")+"\n\n执行时间："+time+"\nLuQI · v1.4.4";
   try{
     const record={at:new Date().toISOString(),mode,rows};
     if(diagnostic){GM_setValue("collection.lastLoginDiagnostic",record);}else{
