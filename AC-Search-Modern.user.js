@@ -6,7 +6,7 @@
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-end
-// @version  2.5.6
+// @version  2.5.7
 // @homepageURL https://github.com/LuQiRay/Luqi-UserScripts
 // @supportURL  https://github.com/LuQiRay/Luqi-UserScripts/issues
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
@@ -384,6 +384,7 @@
 // @grant    GM_addValueChangeListener
 // @grant    unsafeWindow
 // @namespace https://github.com/LuQiRay/Luqi-UserScripts
+// @notes      2.5.7: 百度手机首页隐藏新闻推荐信息流及顶部推广横幅。
 // @notes      2.5.6: 百度首页隐藏我的常用、热搜榜及下方推荐区域。
 // @notes      2.5.5: 移除 GitHub 汉化模块及独立设置，清理重复元数据声明。
 // @notes      2.5.3: 新增百度百家号结果独立屏蔽开关，支持桌面、移动端及动态加载。
@@ -509,6 +510,7 @@
   }
   // V2.4: local release notes. No startup requests or update popups.
   const AC_RELEASES = [
+  ["2.5.7", "百度手机首页净化", ["隐藏百度手机首页新闻、热搜、推荐文章和图文信息流，以及顶部运营推广横幅。", "沿用移动端隐藏搜索推荐开关，仅作用于百度首页，保留搜索表单、Logo、个人中心和搜索结果。"]],
   ["2.5.6", "百度首页净化", ["隐藏百度桌面首页我的常用、热搜榜、下方推荐区域及搜索框推广占位文字，保留搜索框。", "沿用百度桌面深度净化开关，不改变搜索结果规则。"]],
   ["2.5.5", "移除 GitHub 汉化与重复声明清理", ["移除 GitHub 页面汉化模块、网站匹配规则及设置开关。", "清理重复的 @homepageURL、@supportURL 和冗余 @homepage 声明；保留 GitHub 仓库链接与手动检查更新。"]],
   ["2.5.3", "百家号专项屏蔽", ["新增百度百家号独立开关，默认开启，支持桌面与移动端搜索结果。", "按目标域名、百度模板标记及来源标签识别，兼容动态加载；不误伤普通网页中提及百家号的内容。"]],
@@ -2053,7 +2055,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
         ['features', 'isAdsEnable', '广告过滤', '移除已识别的搜索广告及百度移动端 App 推广'],
         ...(CONST.options.siteName === 'baidu' ? [['features','baiduHideBaijiahao','屏蔽百家号','隐藏来源或链接属于百家号的搜索结果，不影响普通网页结果']] : []),
         ...(!acMobile && CONST.options.siteName === 'baidu' ? [['features','desktopBaiduHideFeed','百度桌面深度净化','隐藏首页常用及热搜、结果右栏、推广及独立相关搜索；优先于右侧信息栏设置']] : []),
-        ...(acMobile && CONST.options.siteName === 'baidu' ? [['features','mobileBaiduHideAI','隐藏百度 AI 摘要','可选，不属于广告过滤'],['features','mobileBaiduHideRecommendations','隐藏搜索推荐','隐藏大家还在搜及内嵌推荐'],['features','mobileBaiduHideMedia','隐藏视频与笔记推荐','隐藏独立视频、笔记及百科视频轮播，保留词条正文']] : []),
+        ...(acMobile && CONST.options.siteName === 'baidu' ? [['features','mobileBaiduHideAI','隐藏百度 AI 摘要','可选，不属于广告过滤'],['features','mobileBaiduHideRecommendations','隐藏搜索推荐','隐藏首页信息流及顶部推广、大家还在搜及内嵌推荐'],['features','mobileBaiduHideMedia','隐藏视频与笔记推荐','隐藏独立视频、笔记及百科视频轮播，保留词条正文']] : []),
         ['features', 'isRedirectEnable', '链接直达', '尽量还原目标网址'],
         ['features', 'isBlockEnable', '域名拦截', '使用下方的屏蔽规则'],
         ['features', 'isBlockBtnDisplay', '结果屏蔽按钮', '触屏直接显示；桌面悬停或聚焦时显示'],
@@ -3955,6 +3957,13 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
     function restore(n){const saved=inlineOriginal.get(n);if(!saved)return;for(const [k,[v,p]] of saved){if(v)n.style.setProperty(k,v,p);else n.style.removeProperty(k);}inlineOriginal.delete(n);}
     const run = () => {
       if (!document.body) return;
+      // Mobile home is intentionally handled before the search-results-only early return.
+      const homeParams = new URLSearchParams(location.search);
+      const cleanBaiduHome = engine === 'baidu' && /^(?:www\.|m\.|mc\.|www1\.|ipv6\.)?baidu\.com$/i.test(location.hostname) &&
+        location.pathname === '/' && !['wd','word','q'].some(k=>homeParams.has(k)) &&
+        CONST.curConfig.mobileBaiduHideRecommendations !== false;
+      if (document.body.hasAttribute('data-ac-mobile-baidu-home-clean') !== cleanBaiduHome)
+        document.body.toggleAttribute('data-ac-mobile-baidu-home-clean', cleanBaiduHome);
       if (!mobileSearchPage(engine)) {
         document.body.removeAttribute('data-ac-hide-baijiahao');
         document.querySelectorAll('[data-ac-baijiahao-result]').forEach(n=>n.removeAttribute('data-ac-baijiahao-result'));
@@ -4043,6 +4052,11 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
     };
     function cleanup(n){if(managedCards.has(n)){if(!managedAds.has(n))restore(n);managedCards.delete(n);}const d=mobileCardData.get(n);d?.heading?.removeAttribute('data-ac-mobile-heading');n.removeAttribute('data-ac-mobile-card');n.removeAttribute('data-ac-modern-result');n.removeAttribute('data-ac-modern-blocked');n.querySelectorAll('.ac-modern-block,.ac-modern-reveal,.ac-mobile-index,.ac-mobile-favicon').forEach(x=>x.remove());mobileCardData.delete(n);}
     const style= `
+body[data-ac-mobile-baidu-home-clean] #wise-index-feed,
+body[data-ac-mobile-baidu-home-clean] #index-card > .result-molecule:has(> #wise-index-feed),
+body[data-ac-mobile-baidu-home-clean] #userinfo-wrap [m-name="__result_module_bubble/wise/static/index.san"],
+body[data-ac-mobile-baidu-home-clean] #userinfo-wrap .has-background-userinfo-bubble,
+body[data-ac-mobile-baidu-home-clean] #userinfo-wrap .index-banner {display:none!important}
 body.ac-mobile [data-ac-mobile-ad]{display:none!important}
 body[data-ac-hide-baijiahao] [data-ac-baijiahao-result]{display:none!important}
 body.ac-mobile.ac-modern-theme.cos-wise #results{background-color:#f5f7fa!important}
