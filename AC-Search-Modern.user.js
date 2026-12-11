@@ -1,12 +1,12 @@
 // ==UserScript==
 // @name  搜索净化
-// @description  搜索结果美化、广告过滤、域名屏蔽、链接直达；桌面多列布局、手机自适应单列，内置设置面板与搜索引擎快捷切换，支持百度百科词条页净化及 GitHub 界面汉化。
+// @description  搜索结果美化、广告过滤、百家号屏蔽、域名屏蔽、链接直达；桌面多列布局、手机自适应单列，内置设置面板与搜索引擎快捷切换，支持百度百科词条页净化及 GitHub 界面汉化。
 // @icon       https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/search-clean.png
 // @author     AC
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-end
-// @version  2.5.1
+// @version  2.5.3
 // @homepageURL https://github.com/LuQiRay/Luqi-UserScripts
 // @supportURL  https://github.com/LuQiRay/Luqi-UserScripts/issues
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
@@ -388,6 +388,8 @@
 // @grant    GM_addValueChangeListener
 // @grant    unsafeWindow
 // @namespace https://github.com/LuQiRay/Luqi-UserScripts
+// @notes      2.5.3: 新增百度百家号结果独立屏蔽开关，支持桌面、移动端及动态加载。
+// @notes      2.5.2: 修复百度新版 www_index 官方站点卡片的图标、标题与摘要错位。
 // @notes      2.5.1: 修复百度桌面单列居中导航与结果重叠，增加顶部留白。
 // @notes      2.5: 新增 GitHub 界面本地汉化及独立开关。
 // @notes      2.4.7: 移除搜狗快捷入口，修复百度单列布局下搜索框与导航栏未居中。
@@ -536,6 +538,7 @@
     document.addEventListener('turbo:load',()=>{queue(document.body);schedule();});
     return;
   }
+
   // V2.3: Baidu Baike article cleanup. Independent from search result layout and GM APIs.
   // The three stable IDs were verified against the user's saved Baike HTML.
   if (location.hostname === 'baike.baidu.com' && location.pathname.startsWith('/item/')) {
@@ -631,6 +634,8 @@
   }
   // V2.4: local release notes. No startup requests or update popups.
   const AC_RELEASES = [
+  ["2.5.3", "百家号专项屏蔽", ["新增百度百家号独立开关，默认开启，支持桌面与移动端搜索结果。", "按目标域名、百度模板标记及来源标签识别，兼容动态加载；不误伤普通网页中提及百家号的内容。"]],
+  ["2.5.2", "百度新版结果卡片修复", ["识别百度新版 www_index 原生站点卡片，避免普通卡片样式和 favicon 伪元素破坏其内部布局。", "修复图标、标题与摘要错位；不改变搜索框、顶部导航、移动端翻页及其他搜索引擎规则。"]],
   ["2.5.1", "百度顶部布局修复", ["修复桌面单列居中时分类导航与首条搜索结果重叠。", "恢复导航正常高度计算并增加20px底部留白，保留原有搜索框居中及滚动固定导航。"]],
   ["2.5", "GitHub 界面汉化", ["新增 GitHub 常见导航、操作按钮、发行版本及设置页面的本地简体中文汉化。", "动态页面增量汉化；独立开关默认开启，保留仓库内容、代码及用户输入。"]],
   ["2.4.7", "搜索入口与百度居中布局优化", ["从综合搜索快捷栏移除搜狗入口。", "修复百度桌面单列居中模式下，搜索框及顶部分类导航未与结果列对齐的问题。"]],
@@ -1582,6 +1587,7 @@
           modernStyleEnable: true, // 极简卡片
           searchSwitcherEnable: true, // 左侧搜索引擎快捷栏
           desktopBaiduHideFeed: true, // 百度桌面：隐藏右侧信息流和独立搜索推荐
+          baiduHideBaijiahao: true, // 百度搜索：独立屏蔽百家号来源结果，默认开启
           mobileBaiduHideAI: false, // 可选：隐藏百度移动端 AI 摘要
           mobileBaiduHideRecommendations: true, // 隐藏大家还在搜、相关搜索推荐
           mobileBaiduHideMedia: true, // 隐藏推荐视频、笔记及百科内嵌视频轮播
@@ -2144,7 +2150,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
             <section class="pane" data-pane="about" hidden>
               <div class="about-head"><strong>搜索净化 · Search Clean</strong><span id="aboutVersion"></span><small>原作者 AC · 维护者 LuQiRay（陆柒） · GPL-3.0-only</small></div>
               <div class="group about-links">
-                <label class="setting"><span><strong>GitHub 界面汉化</strong><small id="githubZhStatus">默认开启；修改后在 GitHub 刷新页面生效</small></span><input class="switch" id="githubZh" type="checkbox" disabled checked></label>
+                 <label class="setting"><span><strong>GitHub 界面汉化</strong><small id="githubZhStatus">默认开启；修改后在 GitHub 刷新页面生效</small></span><input class="switch" id="githubZh" type="checkbox" disabled checked></label>
                 <div class="setting"><span><strong>手动检查更新</strong><small>仅点击时连接 GitHub，不自动安装</small></span><button class="secondary" id="checkRelease" type="button">检查更新</button></div>
                 <div class="update-result"><p id="releaseStatus" role="status" aria-live="polite">尚未检查更新</p><a id="releaseInstall" hidden href="https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js" target="_blank" rel="noopener noreferrer">打开新版安装地址 ↗</a></div>
                 <a class="setting" href="https://github.com/LuQiRay/Luqi-UserScripts" target="_blank" rel="noopener noreferrer">GitHub 项目主页 <span>↗</span></a>
@@ -2169,6 +2175,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
         ['appearance', 'isCounterEnable', '结果编号', '显示搜索结果序号'],
         ['appearance', 'isRightDisplayEnable', '右侧信息栏', '居中时仅在有足够空间的宽屏显示'],
         ['features', 'isAdsEnable', '广告过滤', '移除已识别的搜索广告及百度移动端 App 推广'],
+        ...(CONST.options.siteName === 'baidu' ? [['features','baiduHideBaijiahao','屏蔽百家号','隐藏来源或链接属于百家号的搜索结果，不影响普通网页结果']] : []),
         ...(!acMobile && CONST.options.siteName === 'baidu' ? [['features','desktopBaiduHideFeed','百度桌面深度净化','隐藏整个右侧信息栏、热搜、推广及独立相关搜索；优先于右侧信息栏设置']] : []),
         ...(acMobile && CONST.options.siteName === 'baidu' ? [['features','mobileBaiduHideAI','隐藏百度 AI 摘要','可选，不属于广告过滤'],['features','mobileBaiduHideRecommendations','隐藏搜索推荐','隐藏大家还在搜及内嵌推荐'],['features','mobileBaiduHideMedia','隐藏视频与笔记推荐','隐藏独立视频、笔记及百科视频轮播，保留词条正文']] : []),
         ['features', 'isRedirectEnable', '链接直达', '尽量还原目标网址'],
@@ -3344,11 +3351,74 @@ button.ac-modern-reveal[hidden]{display:none!important;}
     }
   }
 
+  // V2.5.3: identify Baijiahao result cards by destination URL, template metadata or source badge.
+  // Avoid scanning arbitrary result text so ordinary pages mentioning Baijiahao remain visible.
+  function acBaiduBaijiahaoURL(value) {
+    if (typeof value !== 'string' || !value.trim()) return false;
+    let current = value.trim();
+    for (let depth = 0; depth < 3; depth++) {
+      let u;
+      try { u = new URL(current, location.href); } catch { return false; }
+      if (!/^https?:$/.test(u.protocol)) return false;
+      const host = u.hostname.toLowerCase().replace(/\.$/, '');
+      if (host === 'baijiahao.baidu.com' || host.endsWith('.baijiahao.baidu.com')) return true;
+      if (!/(^|\.)baidu\.com$/i.test(host) || !/^\/(?:link|from)(?:\/|$)/i.test(u.pathname)) return false;
+      const next = ['url','target','mu','u','redirect','link'].map(key => u.searchParams.get(key)).find(v => v && /^https?:\/\//i.test(v));
+      if (!next) return false;
+      current = next;
+    }
+    return false;
+  }
+  function isBaiduBaijiahaoResult(node) {
+    if (!node || !node.querySelectorAll) return false;
+    const metadata = ['tpl','data-tpl','data-template','data-module','data-source','data-origin','data-platform','data-author-type']
+      .map(key => node.getAttribute?.(key) || '').join(' ');
+    if (/(?:baijiahao|bjh[_-]?(?:article|news)?)/i.test(metadata)) return true;
+    const values = [node.getAttribute?.('mu'),node.getAttribute?.('data-mu'),node.getAttribute?.('data-url'),node.getAttribute?.('data-href'),node.getAttribute?.('rl-link-href')];
+    const log = node.getAttribute?.('data-log');
+    if (log) {
+      try { const data = JSON.parse(log); values.push(data?.mu,data?.url,data?.target,data?.data?.mu); } catch {}
+    }
+    for (const value of values) if (acBaiduBaijiahaoURL(value)) return true;
+    const links = node.querySelectorAll('a[href],[data-mdurl],[data-url],[data-href],article[rl-link-href]');
+    let checked = 0;
+    for (const link of links) {
+      if (++checked > 40) break;
+      for (const attr of ['href','data-mdurl','data-url','data-href','rl-link-href']) {
+        if (acBaiduBaijiahaoURL(link.getAttribute?.(attr))) return true;
+      }
+    }
+    const sourceNodes = node.querySelectorAll('cite,.c-showurl,.c-color-gray,.c-color-gray2,.b_attribution,.c-source,[class*="source" i],[class*="media-name" i],[class*="account-name" i],[class*="origin" i]');
+    for (const el of sourceNodes) {
+      const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (text.length <= 48 && /^(?:(?:来自|来源|作者|发布者)[:：]?\s*)?(?:百度)?百家号(?:$|[\s·|｜>»›—–-])/u.test(text)) return true;
+      if (text.length <= 48 && /(?:^|[\s·|｜>»›—–-])百家号(?:$|[\s·|｜>»›—–-])/u.test(text)) return true;
+    }
+    if (node.querySelector('[aria-label*="百家号"],[title*="百家号"]')) return true;
+    return false;
+  }
+  function markDesktopBaiduBaijiahaoResults() {
+    const body = document.body;
+    if (!body) return;
+    const enabled = !acMobile && CONST.options.siteName === 'baidu' && CONST.curConfig.baiduHideBaijiahao !== false;
+    body.toggleAttribute('data-ac-hide-baijiahao', enabled);
+    if (!document.querySelector('style.AC-BaiduBaijiahao')) {
+      MyApi.addStyle('body[data-ac-hide-baijiahao] [data-ac-baijiahao-result]{display:none!important}', 'AC-BaiduBaijiahao');
+    }
+    if (acMobile || CONST.options.siteName !== 'baidu') return;
+    const cards = document.querySelectorAll('#content_left > .c-container,#content_left > #double > .c-container,#content_left > .result-op,#content_left > #double > .result-op');
+    for (const node of cards) node.toggleAttribute('data-ac-baijiahao-result', enabled && isBaiduBaijiahaoResult(node));
+  }
+
   // V1.5: preserve desktop Baidu encyclopedia and native rich-result templates.
   function isDesktopBaiduRich(node) {
     if (acMobile || CONST.options.siteName !== 'baidu' || !node) return false;
     const template = ['tpl','data-tpl','data-template','data-module'].map(k=>node.getAttribute(k)||'').join(' ');
     if (/baike|encyclop|knowledge|百科/i.test(template) || node.matches('.result-op,.c-result-op')) return true;
+    // Baidu's newer desktop www_index cards use a native cosc-card title/summary layout.
+    // Treat them as rich results so generic card padding and injected favicon pseudo-elements
+    // cannot split the block title onto a new line and collide with the summary.
+    if (/www_index/i.test(template) && node.querySelector('.cosc-card .cosc-title')) return true;
     if (node.querySelector('[class*="op_baike"],[class*="op-baike"],[data-tpl*="baike"],[tpl*="baike"]')) return true;
     const mainLinks = [node.getAttribute('mu'),node.querySelector('h3 a')?.getAttribute('href'),node.querySelector('h3 a')?.getAttribute('data-mdurl')];
     return mainLinks.some(value=>{try{return new URL(value,location.href).hostname==='baike.baidu.com';}catch{return false;}});
@@ -3356,9 +3426,16 @@ button.ac-modern-reveal[hidden]{display:none!important;}
   function markDesktopBaiduRich() {
     if (acMobile || CONST.options.siteName !== 'baidu') return;
     for (const node of document.querySelectorAll('#content_left > .c-container,#content_left > #double > .c-container')) {
+      const wasRich=node.hasAttribute('data-ac-rich-result');
       const rich=isDesktopBaiduRich(node);
-      if(rich!==node.hasAttribute('data-ac-rich-result'))node.toggleAttribute('data-ac-rich-result',rich);
+      if (rich && !wasRich) {
+        // Clean any favicon/button already added before a dynamically inserted card was classified.
+        node.querySelectorAll('[data-favicon-t]').forEach(el=>{el.removeAttribute('data-favicon-t');el.removeAttribute('ac_faviconstatus');});
+        node.querySelectorAll('button.ac-modern-block').forEach(button=>button.remove());
+      }
+      if(rich!==wasRich)node.toggleAttribute('data-ac-rich-result',rich);
     }
+    markDesktopBaiduBaijiahaoResults();
   }
   function isProtectedBaiduTitle(node) {
     return !!node.closest('[data-ac-rich-result]');
@@ -3425,6 +3502,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       const enabled = !!CONST.curConfig.isBlockEnable;
       let total=0, blockedCount=0;
       for (const node of document.querySelectorAll(this.curSite.MainType)) {
+        if (node.hasAttribute('data-ac-baijiahao-result')) continue;
         const heading = node.querySelector(this.curSite.BlockType);
         if (!heading || node.querySelector(this.curSite.MainType)) continue;
         total++;
@@ -4004,6 +4082,8 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
     const run = () => {
       if (!document.body) return;
       if (!mobileSearchPage(engine)) {
+        document.body.removeAttribute('data-ac-hide-baijiahao');
+        document.querySelectorAll('[data-ac-baijiahao-result]').forEach(n=>n.removeAttribute('data-ac-baijiahao-result'));
         document.body.classList.remove('ac-mobile','ac-mobile-dark','ac-modern-theme');
         for (const n of document.querySelectorAll('[data-ac-mobile-card]')) cleanup(n);
         for(const n of managedAds){restore(n);n.removeAttribute('data-ac-mobile-ad');}managedAds.clear();
@@ -4013,6 +4093,8 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
       document.body.classList.add('ac-mobile');
       document.body.classList.toggle('ac-mobile-dark',!!CONST.curConfig.isDarkModeEnable);
       document.body.classList.toggle('ac-modern-theme',!!CONST.curConfig.modernStyleEnable);
+      const hideBaijiahao = engine === 'baidu' && CONST.curConfig.baiduHideBaijiahao !== false;
+      document.body.toggleAttribute('data-ac-hide-baijiahao', hideBaijiahao);
       const ads=engine==='baidu'?baiduMobileAdUnits(CONST.curConfig):new Set(CONST.curConfig.isAdsEnable?document.querySelectorAll(profile.ads):[]);
       for(const n of managedAds)if(!ads.has(n)){restore(n);n.removeAttribute('data-ac-mobile-ad');managedAds.delete(n);}
       for(const n of ads){if(managedCards.has(n)){restore(n);managedCards.delete(n);}if(!n.hasAttribute('data-ac-mobile-ad'))n.setAttribute('data-ac-mobile-ad','');enforce(n,{display:'none'});managedAds.add(n);}
@@ -4044,7 +4126,15 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
           if (found.has(parent) && found.get(parent).heading === d.heading) {found.delete(node); break;}
         }
       }
-      for(const n of document.querySelectorAll('[data-ac-mobile-card]')) if(!found.has(n)) cleanup(n);
+      const hiddenBaijiahao = new Set();
+      for (const [node] of found) {
+        const hide = hideBaijiahao && isBaiduBaijiahaoResult(node);
+        node.toggleAttribute('data-ac-baijiahao-result', hide);
+        if (hide) hiddenBaijiahao.add(node);
+      }
+      for (const node of document.querySelectorAll('[data-ac-baijiahao-result]')) if (!hiddenBaijiahao.has(node)) node.removeAttribute('data-ac-baijiahao-result');
+      for(const n of document.querySelectorAll('[data-ac-mobile-card]')) if(!found.has(n) || hiddenBaijiahao.has(n)) cleanup(n);
+      for(const n of hiddenBaijiahao) found.delete(n);
       let index=0;
       for(const [node,d] of found) {
         const old=mobileCardData.get(node);
@@ -4080,6 +4170,7 @@ body[data-ac-desktop-center="baidu"][data-ac-center-sidebar="1"] #content_right{
     function cleanup(n){if(managedCards.has(n)){if(!managedAds.has(n))restore(n);managedCards.delete(n);}const d=mobileCardData.get(n);d?.heading?.removeAttribute('data-ac-mobile-heading');n.removeAttribute('data-ac-mobile-card');n.removeAttribute('data-ac-modern-result');n.removeAttribute('data-ac-modern-blocked');n.querySelectorAll('.ac-modern-block,.ac-modern-reveal,.ac-mobile-index,.ac-mobile-favicon').forEach(x=>x.remove());mobileCardData.delete(n);}
     const style= `
 body.ac-mobile [data-ac-mobile-ad]{display:none!important}
+body[data-ac-hide-baijiahao] [data-ac-baijiahao-result]{display:none!important}
 body.ac-mobile.ac-modern-theme.cos-wise #results{background-color:#f5f7fa!important}
 body.ac-mobile.ac-mobile-dark.ac-modern-theme.cos-wise #results{background-color:#14161a!important}
 body.ac-mobile.ac-modern-theme [data-ac-mobile-card]:not([data-ac-modern-blocked]){border:1px solid #dfe4ec!important;background-color:#fff!important;box-sizing:border-box!important;max-width:100%!important;min-width:0!important;padding:13px 14px!important;margin:8px 0 12px!important;border-radius:14px!important;overflow-wrap:anywhere;box-shadow:none!important}
@@ -4113,7 +4204,7 @@ body.ac-mobile.ac-mobile-dark.ac-modern-theme [data-ac-mobile-card] :is(p,cite,.
         (r.type!=='attributes'||!['style','class'].includes(r.attributeName)||
         (r.attributeName==='style'&&(managedAds.has(r.target)||managedCards.has(r.target)))||
         (r.attributeName==='class'&&(r.target.parentElement?.id==='results'||(engine==='bing'&&r.target.closest?.('.b_pag,#b_PagAboveFooter')))))))schedule();});
-      observer.observe(document.body,{subtree:true,childList:true,attributes:true,characterData:true,attributeFilter:['href','mu','data-mu','data-mdurl','data-log','data-ad','data-is-ad','data-tpl','tpl','data-module','data-tuiguang','data-placeid','data-lp','data-ac-modern-blocked','style','class','aria-label','aria-disabled','data-url','data-href','disabled']});
+      observer.observe(document.body,{subtree:true,childList:true,attributes:true,characterData:true,attributeFilter:['href','mu','data-mu','data-mdurl','data-log','data-ad','data-is-ad','data-tpl','data-template','data-source','data-origin','data-platform','data-author-type','tpl','data-module','data-tuiguang','data-placeid','data-lp','data-ac-modern-blocked','style','class','aria-label','aria-disabled','data-url','data-href','disabled']});
       window.addEventListener('popstate',schedule);
       window.addEventListener('pageshow',schedule);
       document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();});
