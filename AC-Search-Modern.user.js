@@ -6,7 +6,7 @@
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-end
-// @version  2.5.5
+// @version  2.5.6
 // @homepageURL https://github.com/LuQiRay/Luqi-UserScripts
 // @supportURL  https://github.com/LuQiRay/Luqi-UserScripts/issues
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
@@ -384,6 +384,7 @@
 // @grant    GM_addValueChangeListener
 // @grant    unsafeWindow
 // @namespace https://github.com/LuQiRay/Luqi-UserScripts
+// @notes      2.5.6: 百度首页隐藏我的常用、热搜榜及下方推荐区域。
 // @notes      2.5.5: 移除 GitHub 汉化模块及独立设置，清理重复元数据声明。
 // @notes      2.5.3: 新增百度百家号结果独立屏蔽开关，支持桌面、移动端及动态加载。
 // @notes      2.5.2: 修复百度新版 www_index 官方站点卡片的图标、标题与摘要错位。
@@ -508,6 +509,7 @@
   }
   // V2.4: local release notes. No startup requests or update popups.
   const AC_RELEASES = [
+  ["2.5.6", "百度首页净化", ["隐藏百度桌面首页我的常用、热搜榜及下方推荐区域，保留搜索框。", "沿用百度桌面深度净化开关，不改变搜索结果规则。"]],
   ["2.5.5", "移除 GitHub 汉化与重复声明清理", ["移除 GitHub 页面汉化模块、网站匹配规则及设置开关。", "清理重复的 @homepageURL、@supportURL 和冗余 @homepage 声明；保留 GitHub 仓库链接与手动检查更新。"]],
   ["2.5.3", "百家号专项屏蔽", ["新增百度百家号独立开关，默认开启，支持桌面与移动端搜索结果。", "按目标域名、百度模板标记及来源标签识别，兼容动态加载；不误伤普通网页中提及百家号的内容。"]],
   ["2.5.2", "百度新版结果卡片修复", ["识别百度新版 www_index 原生站点卡片，避免普通卡片样式和 favicon 伪元素破坏其内部布局。", "修复图标、标题与摘要错位；不改变搜索框、顶部导航、移动端翻页及其他搜索引擎规则。"]],
@@ -2050,7 +2052,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
         ['appearance', 'isRightDisplayEnable', '右侧信息栏', '居中时仅在有足够空间的宽屏显示'],
         ['features', 'isAdsEnable', '广告过滤', '移除已识别的搜索广告及百度移动端 App 推广'],
         ...(CONST.options.siteName === 'baidu' ? [['features','baiduHideBaijiahao','屏蔽百家号','隐藏来源或链接属于百家号的搜索结果，不影响普通网页结果']] : []),
-        ...(!acMobile && CONST.options.siteName === 'baidu' ? [['features','desktopBaiduHideFeed','百度桌面深度净化','隐藏整个右侧信息栏、热搜、推广及独立相关搜索；优先于右侧信息栏设置']] : []),
+        ...(!acMobile && CONST.options.siteName === 'baidu' ? [['features','desktopBaiduHideFeed','百度桌面深度净化','隐藏首页常用及热搜、结果右栏、推广及独立相关搜索；优先于右侧信息栏设置']] : []),
         ...(acMobile && CONST.options.siteName === 'baidu' ? [['features','mobileBaiduHideAI','隐藏百度 AI 摘要','可选，不属于广告过滤'],['features','mobileBaiduHideRecommendations','隐藏搜索推荐','隐藏大家还在搜及内嵌推荐'],['features','mobileBaiduHideMedia','隐藏视频与笔记推荐','隐藏独立视频、笔记及百科视频轮播，保留词条正文']] : []),
         ['features', 'isRedirectEnable', '链接直达', '尽量还原目标网址'],
         ['features', 'isBlockEnable', '域名拦截', '使用下方的屏蔽规则'],
@@ -3442,6 +3444,13 @@ button.ac-modern-reveal[hidden]{display:none!important;}
     const body = document.body;
     if (!body) return false;
     const params = new URLSearchParams(location.search);
+    const homeEnabled = !acMobile && location.hostname === 'www.baidu.com' &&
+      location.pathname === '/' && !params.has('wd') && !params.has('word') &&
+      CONST.curConfig.desktopBaiduHideFeed !== false;
+    if (homeEnabled && !document.querySelector('style.AC-BaiduHomeClean')) {
+      MyApi.addStyle(`html body[data-ac-baidu-home-clean] #head > #s_wrap {display:none!important;}`, 'AC-BaiduHomeClean');
+    }
+    if (body.hasAttribute('data-ac-baidu-home-clean') !== homeEnabled) body.toggleAttribute('data-ac-baidu-home-clean',homeEnabled);
     const enabled = !acMobile && CONST.options.siteName === 'baidu' &&
       CONST.curConfig.desktopBaiduHideFeed !== false &&
       (/^\/(?:[a-zA-Z][a-zA-Z0-9_]*=[^/]+\/)*s\/?$/.test(location.pathname) || !!document.querySelector('#content_left')) &&
