@@ -509,7 +509,7 @@
   }
   // V2.4: local release notes. No startup requests or update popups.
   const AC_RELEASES = [
-  ["2.5.6", "百度首页净化", ["隐藏百度桌面首页我的常用、热搜榜及下方推荐区域，保留搜索框。", "沿用百度桌面深度净化开关，不改变搜索结果规则。"]],
+  ["2.5.6", "百度首页净化", ["隐藏百度桌面首页我的常用、热搜榜、下方推荐区域及搜索框推广占位文字，保留搜索框。", "沿用百度桌面深度净化开关，不改变搜索结果规则。"]],
   ["2.5.5", "移除 GitHub 汉化与重复声明清理", ["移除 GitHub 页面汉化模块、网站匹配规则及设置开关。", "清理重复的 @homepageURL、@supportURL 和冗余 @homepage 声明；保留 GitHub 仓库链接与手动检查更新。"]],
   ["2.5.3", "百家号专项屏蔽", ["新增百度百家号独立开关，默认开启，支持桌面与移动端搜索结果。", "按目标域名、百度模板标记及来源标签识别，兼容动态加载；不误伤普通网页中提及百家号的内容。"]],
   ["2.5.2", "百度新版结果卡片修复", ["识别百度新版 www_index 原生站点卡片，避免普通卡片样式和 favicon 伪元素破坏其内部布局。", "修复图标、标题与摘要错位；不改变搜索框、顶部导航、移动端翻页及其他搜索引擎规则。"]],
@@ -3448,7 +3448,8 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       location.pathname === '/' && !params.has('wd') && !params.has('word') &&
       CONST.curConfig.desktopBaiduHideFeed !== false;
     if (homeEnabled && !document.querySelector('style.AC-BaiduHomeClean')) {
-      MyApi.addStyle(`html body[data-ac-baidu-home-clean] #head > #s_wrap {display:none!important;}`, 'AC-BaiduHomeClean');
+      MyApi.addStyle(`html body[data-ac-baidu-home-clean] #head > #s_wrap {display:none!important;}
+html body[data-ac-baidu-home-clean] #chat-textarea::placeholder {color:transparent!important;opacity:0!important;}`, 'AC-BaiduHomeClean');
     }
     if (body.hasAttribute('data-ac-baidu-home-clean') !== homeEnabled) body.toggleAttribute('data-ac-baidu-home-clean',homeEnabled);
     const enabled = !acMobile && CONST.options.siteName === 'baidu' &&
