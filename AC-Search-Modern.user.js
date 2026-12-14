@@ -6,7 +6,7 @@
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-end
-// @version  2.5.9
+// @version  2.5.10
 // @homepageURL https://github.com/LuQiRay/Luqi-UserScripts
 // @supportURL  https://github.com/LuQiRay/Luqi-UserScripts/issues
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
@@ -387,6 +387,7 @@
 // @grant    GM_addValueChangeListener
 // @grant    unsafeWindow
 // @namespace https://github.com/LuQiRay/Luqi-UserScripts
+// @notes      2.5.10: 修复 V2.5.9 图标初始化顺序错误导致悬浮侧边栏整体无法加载的问题。
 // @notes      2.5.9: 搜索、AI、论坛及内容服务入口补充品牌图标；分类与快捷工具增加直观操作图标，并保留图标加载失败时的文字标识。
 // @notes      2.5.8: Brave、Yahoo 接入结果净化与悬浮切换；修复 DuckDuckGo 桌面居中；扩展 AI 入口并区分中国/海外。
 // @notes      2.5.7: 百度手机首页隐藏新闻推荐信息流及顶部推广横幅。
@@ -515,6 +516,7 @@
   }
   // V2.4: local release notes. No startup requests or update popups.
   const AC_RELEASES = [
+  ["2.5.10", "修复侧边栏初始化故障", ["修复快捷工具图标初始化时引用尚未声明的 tools 变量，导致 bindSearchSwitcher 中断、侧边栏整体不显示的问题。", "调整初始化顺序：先获取快捷工具容器，再统一注入操作图标；保留 V2.5.9 的品牌图标和工具图标。"]],
   ["2.5.9", "服务入口与快捷操作图标", ["搜索引擎、论坛、内容平台和 AI 服务入口改为显示品牌 favicon；图标加载失败时自动回退到彩色文字标识。", "分类导航和二维码、刷新、复制、截图、图片提取、自动滚动等操作增加统一线框图标。"]],
   ["2.5.8", "搜索引擎与 AI 入口增强", ["修复 Brave、Yahoo 未识别导致净化与悬浮切换栏不运行的问题。", "修复 DuckDuckGo 桌面单列居中；AI 搜索新增 Kimi、GLM、混元、Gemini、Muse、Claude，并分为中国 AI 与海外 AI。"]],
   ["2.5.7", "百度手机首页净化", ["隐藏百度手机首页新闻、热搜、推荐文章和图文信息流，以及顶部运营推广横幅。", "沿用移动端隐藏搜索推荐开关，仅作用于百度首页，保留搜索表单、Logo、个人中心和搜索结果。"]],
@@ -5739,10 +5741,10 @@ module.exports = QRCode;
     const copyQuery=root.querySelector('.copy-query');
     const hint=root.querySelector('section > p.hint:last-child');
     copyQuery.prepend(makeActionIcon('copy'));
-    tools.querySelectorAll('[data-icon]').forEach(node=>node.prepend(makeActionIcon(node.dataset.icon)));
     const aiHint='携带关键词跳转；若未自动填入，请先复制再粘贴。可能需要登录。';
     let activeGroup=0;
     const tools=root.querySelector('.tools'), status=tools.querySelector('.tool-status');
+    tools.querySelectorAll('[data-icon]').forEach(node=>node.prepend(makeActionIcon(node.dataset.icon)));
     const findTool=id=>tools.querySelector('[data-tool="'+id+'"]');
     const detail=id=>tools.querySelector('[data-detail="'+id+'"]');
     const canvas=tools.querySelector('canvas'), manual=tools.querySelector('textarea'), interval=tools.querySelector('select'), output=tools.querySelector('output');
