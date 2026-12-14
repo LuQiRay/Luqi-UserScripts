@@ -8,6 +8,7 @@ on:
       - 'Bookmark-Sync/edge/**'
       - 'Bookmark-Sync/tests/**'
       - 'Bookmark-Sync/build-edge.py'
+      - 'Bookmark-Sync/sign-crx.py'
       - 'Bookmark-Sync/package.json'
       - '.github/workflows/bookmark-sync-edge.yml'
 permissions:
@@ -27,7 +28,14 @@ jobs:
         run: npm --prefix Bookmark-Sync test
       - name: Build and validate Edge ZIP
         run: python3 Bookmark-Sync/build-edge.py --output dist-edge
-      - name: Upload installable ZIP and checksum
+      - name: Sign and verify CRX3
+        env:
+          CRX_PRIVATE_KEY: ${{ secrets.CRX_PRIVATE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 Bookmark-Sync/sign-crx.py dist-edge/Bookmark-Sync-Edge-v*.zip
+      - name: Upload ZIP, CRX and checksums
         uses: actions/upload-artifact@v4
         with:
           name: Bookmark-Sync-Edge
@@ -48,8 +56,9 @@ jobs:
           version=${zip##*/Bookmark-Sync-Edge-v}
           version=${version%.zip}
           tag="bookmark-sync-v${version}"
+          crx=${zip%.zip}.crx
           if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Release $tag already exists; retaining its assets. See Actions artifact for this build."
+            gh release upload "$tag" "$crx" "$crx.sha256"
           else
-            gh release create "$tag" "$zip" "$zip.sha256" --target "$GITHUB_SHA" --title "Bookmark Sync Edge v${version}" --notes "Manifest V3 unpacked Edge extension built from the same Bookmark-Sync.user.js used by Stay. Extract and load/reload in edge://extensions. Existing users should preserve the original installation directory. Back up native bookmarks before first sync." --latest=false
+            gh release create "$tag" "$zip" "$zip.sha256" "$crx" "$crx.sha256" --target "$GITHUB_SHA" --title "Bookmark Sync Edge v${version}" --notes "Manifest V3 ZIP and RSA-signed CRX3. Edge may restrict off-store CRX installation; ZIP is the fallback. Back up bookmarks and configuration before switching extension IDs." --latest=false
           fi
