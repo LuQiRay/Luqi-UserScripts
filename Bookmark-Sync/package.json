@@ -1,0 +1,9 @@
+{
+  "name": "bookmark-sync-edge",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build": "python3 build-edge.py"
+  }
+}

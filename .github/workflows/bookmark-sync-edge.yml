@@ -1,0 +1,55 @@
+name: Build Bookmark Sync Edge
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Bookmark-Sync/Bookmark-Sync.user.js'
+      - 'Bookmark-Sync/edge/**'
+      - 'Bookmark-Sync/tests/**'
+      - 'Bookmark-Sync/build-edge.py'
+      - 'Bookmark-Sync/package.json'
+      - '.github/workflows/bookmark-sync-edge.yml'
+permissions:
+  contents: write
+concurrency:
+  group: bookmark-sync-edge-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run sync regression tests
+        run: npm --prefix Bookmark-Sync test
+      - name: Build and validate Edge ZIP
+        run: python3 Bookmark-Sync/build-edge.py --output dist-edge
+      - name: Upload installable ZIP and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bookmark-Sync-Edge
+          path: dist-edge/*
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish versioned Edge release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist-edge/Bookmark-Sync-Edge-v*.zip)
+          [[ ${#files[@]} -eq 1 ]]
+          zip=${files[0]}
+          version=${zip##*/Bookmark-Sync-Edge-v}
+          version=${version%.zip}
+          tag="bookmark-sync-v${version}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; retaining its assets. See Actions artifact for this build."
+          else
+            gh release create "$tag" "$zip" "$zip.sha256" --target "$GITHUB_SHA" --title "Bookmark Sync Edge v${version}" --notes "Manifest V3 unpacked Edge extension built from the same Bookmark-Sync.user.js used by Stay. Extract and load/reload in edge://extensions. Existing users should preserve the original installation directory. Back up native bookmarks before first sync." --latest=false
+          fi
