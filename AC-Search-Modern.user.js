@@ -3625,7 +3625,7 @@ body[data-ac-desktop-center="duck"] section[data-testid="sidebar"]{display:none!
 body[data-ac-desktop-center="duck"] #react-layout,
 body[data-ac-desktop-center="duck"] #web_content_wrapper{box-sizing:border-box!important;width:100%!important;max-width:none!important;margin-inline:0!important;padding-inline:0!important;}
 body[data-ac-desktop-center="duck"] #react-layout > div,
-body[data-ac-desktop-center="duck"] #react-layout > div > div{box-sizing:border-box!important;width:100%!important;max-width:none!important;margin-inline:0!important;}
+body[data-ac-desktop-center="duck"] #react-layout > div > div{box-sizing:border-box!important;display:block!important;width:100%!important;max-width:none!important;margin-inline:0!important;grid-template-columns:none!important;}
 body[data-ac-desktop-center="duck"] #react-layout section[data-testid="mainline"],
 body[data-ac-desktop-center="duck"] #react-layout [data-area="mainline"],
 body[data-ac-desktop-center="duck"] #react-layout ol.react-results--main,
