@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         LuQi Bookmark Sync Unified
+// @name         Bookmark Sync
 // @namespace    luqi.bookmark.sync
-// @version      0.6.0
+// @version      0.6.1
 // @description  Shared bookmark manager for Edge and Safari; encrypted GitHub sync
 // @match        https://example.com/*
 // @noframes
@@ -11,8 +11,8 @@
 // @grant        GM_xmlhttpRequest
 // @connect      api.github.com
 // @homepageURL  https://github.com/LuQiRay/Luqi-UserScripts
-// @updateURL    https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/LuQi-Bookmark-Sync.user.js
-// @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/LuQi-Bookmark-Sync.user.js
+// @updateURL    https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/Bookmark-Sync.user.js
+// @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/Bookmark-Sync.user.js
 // ==/UserScript==
 
 (()=>{
@@ -205,7 +205,7 @@ function parseEnvelope(text) {
   } catch {
     throw new TypeError('GitHub vault file is not valid JSON');
   }
-  if (parsed?.format !== ENVELOPE_FORMAT) throw new TypeError('GitHub file is not a LuQi Bookmark Sync vault');
+  if (parsed?.format !== ENVELOPE_FORMAT) throw new TypeError('GitHub file is not a Bookmark Sync vault');
   return parsed;
 }
 
@@ -1046,7 +1046,7 @@ class LiteVault {
     if(!local||!state.pending)return this.save(remote.doc,false,local&&JSON.stringify(local)!==JSON.stringify(remote.doc)?local:null);
     const merged=mergeDocuments(local,remote.doc);const text=await this.encode(merged);
     if(new TextEncoder().encode(text).length>1000000)throw new Error('同步文件超过 1 MB，已保留本地修改');
-    try{await this.client.writeFile(text,{sha:remote.file.sha,message:'LuQi Lite sync'});}catch(e){if(e instanceof GitHubConflictError&&i<2)continue;throw e;}
+    try{await this.client.writeFile(text,{sha:remote.file.sha,message:'Bookmark Sync'});}catch(e){if(e instanceof GitHubConflictError&&i<2)continue;throw e;}
     return this.save(merged,false);
   }}
   async edit(fn){const before=await this.local();if(!before)throw new Error('请先同步书签');const next=fn(before,this.actor);return this.save(next,true,before);}
@@ -1061,7 +1061,7 @@ async function startLite(){
  const host=document.createElement('div');host.style.cssText='position:fixed;inset:0;z-index:2147483647';document.documentElement.append(host);const root=host.attachShadow({mode:'closed'});
  const el=(tag,text,parent)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(parent)parent.append(n);return n;};
  const style=el('style',`*{box-sizing:border-box} [hidden]{display:none!important} :host{color-scheme:light dark} main{height:100%;overflow:auto;background:#f2f2f7;color:#17171b;font:16px -apple-system,BlinkMacSystemFont,sans-serif;padding: max(18px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));} section{max-width:680px;margin:auto} h1{font-size:26px;margin:12px 0} p{line-height:1.5} input,button,select{font:inherit;border:1px solid #aaa6;border-radius:11px;padding:11px;margin:4px 0;color:inherit;background:#fff} input,select{width:100%} button{cursor:pointer} .bar{display:flex;flex-wrap:wrap;gap:6px} .item{background:#fff;padding:12px;border-radius:12px;margin:8px 0;overflow-wrap:anywhere} small{display:block;opacity:.65;margin:6px 0} a{color:#1765d0} .primary{background:#1765d0;color:white} @media(prefers-color-scheme:dark){main{background:#17171b;color:#eee} input,button,select,.item{background:#28282d} .primary{background:#1765d0} a{color:#83b6ff}}`,root);
- const main=el('main',undefined,root),section=el('section',undefined,main);el('h1','LuQi 书签 · Unified',section);const status=el('p','本地解锁后同步',section);status.setAttribute('role','status');
+ const main=el('main',undefined,root),section=el('section',undefined,main);el('h1','书签同步',section);const status=el('p','本地解锁后同步',section);status.setAttribute('role','status');
  const configBox=el('div',undefined,section), fields={};const existing=await readGM('config',{});
  for(const [k,label,def] of [['owner','GitHub 用户名',''],['repo','私有仓库','luqi-bookmark-vault'],['branch','分支','main'],['path','文件路径','bookmarks/shared-v2.enc.json'],['token','读写 Token',''],['pass','同步密码（至少 12 字符）','']]){el('label',label,configBox);const inp=el('input',undefined,configBox);inp.type=['token','pass'].includes(k)?'password':'text';inp.autocomplete='off';inp.autocapitalize='off';inp.spellcheck=false;inp.value=['pass','token'].includes(k)?'':existing[k]||def;if(k==='token'&&existing.token)inp.placeholder='已保存，留空沿用';fields[k]=inp;}
  let vault=null,doc=null,folder=ROOT_NODE_ID,view='bookmarks',busy=false;
@@ -1096,5 +1096,5 @@ async function startLite(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&vault&&!busy){busy=true;sync().finally(()=>busy=false);}});
 }
 
-startLite().catch(e=>console.error("LuQi Lite:",e.message));
+startLite().catch(e=>console.error("Bookmark Sync:",e.message));
 })();
