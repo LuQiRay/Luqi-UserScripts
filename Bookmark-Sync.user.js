@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bookmark Sync
 // @namespace    luqi.bookmark.sync
-// @version      0.6.1
+// @version      0.6.2
 // @description  Shared bookmark manager for Edge and Safari; encrypted GitHub sync
 // @match        https://example.com/*
 // @noframes
@@ -1057,7 +1057,7 @@ class LiteVault {
 
 async function startLite(){
  const nativePage = location.protocol==='chrome-extension:' && location.pathname==='/manager/index.html' && typeof chrome!=='undefined' && !!chrome.runtime?.id;
- if(!nativePage && (location.origin!=='https://example.com'||location.pathname!=='/'||location.hash!=='#luqi-bookmarks'||window.top!==window.self))return;
+ if(!nativePage && (location.origin!=='https://example.com'||location.pathname!=='/'||!['#bookmarks','#luqi-bookmarks'].includes(location.hash)||window.top!==window.self))return;
  const host=document.createElement('div');host.style.cssText='position:fixed;inset:0;z-index:2147483647';document.documentElement.append(host);const root=host.attachShadow({mode:'closed'});
  const el=(tag,text,parent)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(parent)parent.append(n);return n;};
  const style=el('style',`*{box-sizing:border-box} [hidden]{display:none!important} :host{color-scheme:light dark} main{height:100%;overflow:auto;background:#f2f2f7;color:#17171b;font:16px -apple-system,BlinkMacSystemFont,sans-serif;padding: max(18px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));} section{max-width:680px;margin:auto} h1{font-size:26px;margin:12px 0} p{line-height:1.5} input,button,select{font:inherit;border:1px solid #aaa6;border-radius:11px;padding:11px;margin:4px 0;color:inherit;background:#fff} input,select{width:100%} button{cursor:pointer} .bar{display:flex;flex-wrap:wrap;gap:6px} .item{background:#fff;padding:12px;border-radius:12px;margin:8px 0;overflow-wrap:anywhere} small{display:block;opacity:.65;margin:6px 0} a{color:#1765d0} .primary{background:#1765d0;color:white} @media(prefers-color-scheme:dark){main{background:#17171b;color:#eee} input,button,select,.item{background:#28282d} .primary{background:#1765d0} a{color:#83b6ff}}`,root);
