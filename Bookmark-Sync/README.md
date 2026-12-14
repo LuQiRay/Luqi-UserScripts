@@ -1,7 +1,3 @@
-# Bookmark Sync
+# Bookmark Sync v0.8.0 (experimental)
 
-Edge 与 Safari 用户脚本书签管理，GitHub 私有仓库加密同步。
-
-[安装脚本](https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/Bookmark-Sync/Bookmark-Sync.user.js) · [管理入口](https://example.com/#bookmarks)
-
-Edge 原生书签读写仍需权限扩展；iOS 使用 Stay。iCloud 自动双向同步与百度网盘 API 尚未完成。
+百度网盘加密同步。用户自行填写 API Key / Secret Key、已获授权的 /apps/ 目录，获取 OOB 授权码。目录须已存在。密码至少八位，默认保存在本机；请在受信任设备使用。Edge 后台检查云端元数据，Stay 打开页面同步。旧 GitHub 同步停用；旧版密文需先导出再导入。并发上传无原子锁，请避免同时编辑。尚未完成真实网盘和 Stay 联调。

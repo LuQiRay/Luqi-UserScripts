@@ -18,19 +18,12 @@
       <div id="statusText" class="status-text">正在读取状态…</div>
       <div id="statusMeta" class="status-meta"></div>
     </section>
-    <section class="unlock-section">
-      <label for="passphrase">同步密码</label>
-      <input id="passphrase" type="password" autocomplete="current-password" placeholder="输入至少 12 位同步密码">
-      <div class="button-row">
-        <button id="unlockSync" class="primary">解锁并立即同步</button>
-        <button id="lock" class="secondary">锁定</button>
-      </div>
-    </section>
+
     <div class="divider"></div>
     <button id="syncNow" class="wide secondary">立即同步</button>
     <button id="openManager" class="wide secondary">打开统一书签管理器</button>
-    <button id="openOptions" class="wide link-button">GitHub 仓库设置</button>
-    <p class="footnote">同步密码只保存在当前浏览器会话中。关闭 Edge 后需要重新解锁。</p>
+    <button id="openOptions" class="wide link-button">插件设置</button>
+    <p class="footnote">首次授权并记住密码后自动同步。</p>
     <div id="notice" class="notice" role="status"></div>
   </main>
   <script type="module" src="popup.js"></script>

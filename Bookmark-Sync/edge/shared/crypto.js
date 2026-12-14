@@ -4,8 +4,8 @@ export const ENVELOPE_FORMAT = 'luqi-bookmark-sync';
 export const ENVELOPE_VERSION = 1;
 export const KDF_NAME = 'PBKDF2-SHA-256';
 export const CIPHER_NAME = 'AES-256-GCM';
-export const DEFAULT_ITERATIONS = 310_000;
-export const MIN_PASSPHRASE_LENGTH = 12;
+export const DEFAULT_ITERATIONS = 600_000;
+export const MIN_PASSPHRASE_LENGTH = 8;
 export const AAD = 'luqi-bookmark-sync:v1';
 
 function getCrypto(cryptoImpl) {

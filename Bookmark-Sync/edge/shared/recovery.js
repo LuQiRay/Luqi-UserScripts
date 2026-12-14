@@ -1,14 +1,14 @@
 import { encryptSnapshot, decryptSnapshot, serializeEnvelope, parseEnvelope } from './crypto.js';
 import { validateDocument } from './collaborative-bookmarks.js';
 
-const STORAGE_KEY = 'luqiBookmarkSyncRecovery';
+const STORAGE_KEY = 'bdRecoveryV1';
 const DEFAULT_LIMIT = 30;
 
 /** Encrypted local recovery history. The adapter can be chrome.storage.local or a test double. */
 export class RecoveryManager {
   constructor({ storage, passphrase, limit = DEFAULT_LIMIT, cryptoOptions = {} }) {
     if (!storage?.get || !storage?.set) throw new TypeError('A get/set storage adapter is required');
-    if (typeof passphrase !== 'string' || passphrase.length < 12) throw new TypeError('A valid vault passphrase is required');
+    if (typeof passphrase !== 'string' || passphrase.length < 8) throw new TypeError('A valid vault passphrase is required');
     this.storage = storage;
     this.passphrase = passphrase;
     this.limit = Math.max(1, Math.min(200, limit));

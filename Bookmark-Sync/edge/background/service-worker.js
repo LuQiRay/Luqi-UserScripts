@@ -108,4 +108,4 @@ async function ensurePoll() {
   if (!(await chrome.alarms.get(POLL_ALARM))) await chrome.alarms.create(POLL_ALARM,{periodInMinutes:5});
 }
 void ensurePoll().catch(()=>undefined);
-chrome.runtime.onStartup.addListener(()=>{void ensurePoll().catch(()=>undefined);});
+chrome.runtime.onStartup.addListener(()=>{void ensurePoll().then(()=>remoteSyncNeeded()).then(n=>{if(n)return runSyncOnce();}).catch(()=>undefined);});

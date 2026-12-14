@@ -1,5 +1,5 @@
 import { createSnapshot } from '../shared/bookmark-model.js';
-import { GitHubContentsClient } from '../shared/github-client.js';
+import { BaiduClient } from '../providers/baidu-client.js';
 import { syncCollaborative, readCollaborativeProvider } from '../shared/collaborative-sync.js';
 import { RecoveryManager } from '../shared/recovery.js';
 import { listDeletedNodes, mergeDocuments, resolveConflict, restoreNode, restoreDocumentVersion } from '../shared/collaborative-bookmarks.js';
@@ -13,57 +13,22 @@ const STATUS_KEY = 'luqiBookmarkSyncStatus';
 const PENDING_KEY = 'luqiBookmarkSyncPending';
 const ACTOR_ID_KEY = 'luqiBookmarkSyncActorId';
 const SUPPRESS_UNTIL_KEY = 'luqiBookmarkSyncSuppressUntil';
-const BASELINE_KEY = 'luqiBookmarkSyncBaseline';
+const BASELINE_KEY = 'bdBaselineV1';
+const STAMP_KEY='bdSyncStampV1';
 
 function getChrome() {
   if (!globalThis.chrome?.storage || !globalThis.chrome?.bookmarks) throw new Error('Edge extension APIs are unavailable');
   return globalThis.chrome;
 }
 
-export async function getConfig() {
-  const stored = await getChrome().storage.local.get(LOCAL_CONFIG_KEY);
-  return stored[LOCAL_CONFIG_KEY] ?? null;
-}
-
-export async function saveConfig(config) {
-  const chromeApi = getChrome();
-  const existing = await getConfig();
-  const normalized = {
-    owner: String(config.owner ?? '').trim(),
-    repo: String(config.repo ?? '').trim(),
-    token: String(config.token ?? '').trim() || existing?.token || '',
-    branch: String(config.branch ?? 'main').trim() || 'main',
-    path: String(config.path ?? 'bookmarks/shared-v2.enc.json').trim() || 'bookmarks/shared-v2.enc.json',
-    githubEnabled: Boolean(config.githubEnabled ?? existing?.githubEnabled ?? true),
-    icloudEnabled: Boolean(config.icloudEnabled ?? existing?.icloudEnabled ?? false),
-  };
-  if (normalized.githubEnabled && (!normalized.owner || !normalized.repo || !normalized.token)) {
-    throw new Error('启用 GitHub 时，请填写用户名、私有仓库名和 Fine-grained Token');
-  }
-  if (!normalized.githubEnabled && !normalized.icloudEnabled) throw new Error('至少启用一个同步源');
-  await chromeApi.storage.local.set({ [LOCAL_CONFIG_KEY]: normalized });
-  return { owner: normalized.owner, repo: normalized.repo, branch: normalized.branch, path: normalized.path };
-}
-
-async function getPassphrase() {
-  const stored = await getChrome().storage.session.get(SESSION_PASSPHRASE_KEY);
-  return stored[SESSION_PASSPHRASE_KEY] ?? null;
-}
-
-export async function unlock(passphrase) {
-  if (typeof passphrase !== 'string' || passphrase.length < 12) throw new Error('同步密码至少需要 12 个字符');
-  await getChrome().storage.session.set({ [SESSION_PASSPHRASE_KEY]: passphrase });
-  return { unlocked: true };
-}
-
-export async function lock() {
-  await getChrome().storage.session.remove(SESSION_PASSPHRASE_KEY);
-  return { unlocked: false };
-}
-
-function createClient(config) {
-  return new GitHubContentsClient({ owner: config.owner, repo: config.repo, token: config.token, branch: config.branch, path: config.path });
-}
+export async function getConfig(){return (await getChrome().storage.local.get('unified:bdconfig'))['unified:bdconfig']??null;}
+export async function saveConfig(){throw new Error('请在插件设置中授权百度网盘');}
+async function getPassphrase(){return (await getChrome().storage.local.get('unified:bdpass'))['unified:bdpass']??null;}
+export async function unlock(){throw new Error('请在插件设置中输入密码');}
+export async function lock(){await getChrome().storage.local.remove('unified:bdpass');return {unlocked:false};}
+function createClient(config){return new BaiduClient(config,(url,options)=>fetch(url,{...options,credentials:'omit'}),async c=>getChrome().storage.local.set({'unified:bdconfig':c}));}
+const identity=c=>JSON.stringify([c.uid,c.clientId,c.dir]);
+async function fingerprint(){const t=await getChrome().bookmarks.getTree();const stable=n=>[String(n.id),n.title,n.url??null,(n.children??[]).map(stable)];return JSON.stringify(t.map(stable));}
 
 async function getActorId() {
   const storage = getChrome().storage.local;
@@ -88,24 +53,14 @@ async function saveBaseline(document, passphrase) {
   await getChrome().storage.local.set({ [BASELINE_KEY]: envelope });
 }
 
-function createProviders(config) {
-  return [
-    ...(config.githubEnabled ? [{ id: 'github', label: 'GitHub', client: createClient(config) }] : []),
-    ...(config.icloudEnabled ? [{ id: 'icloud', label: 'iCloud Drive', client: new ICloudDriveClient() }] : []),
-  ];
-}
+function createProviders(config){return [{id:'baidu',label:'百度网盘',client:createClient(config)}];}
 
 export async function verifyICloudConfig() {
   const result = await new ICloudDriveClient().verifyPrivateRepository();
   return { ok: true, directory: result.directory, filename: result.filename };
 }
 
-export async function verifyGitHubConfig() {
-  const config = await getConfig();
-  if (!config || !config.githubEnabled) throw new Error('请先启用 GitHub 同步源');
-  const result = await createClient(config).verifyPrivateRepository({ requireWrite: true });
-  return { ok: true, repository: result.fullName, private: result.private, branch: config.branch };
-}
+export async function verifyGitHubConfig(){const config=await getConfig();if(!config)throw new Error('请先授权百度网盘');return createClient(config).verifyPrivateRepository();}
 
 export async function getStatus() {
   const chromeApi = getChrome();
@@ -115,12 +70,12 @@ export async function getStatus() {
   const status = stored[STATUS_KEY] ?? { state: 'not-configured', message: '尚未配置同步源' };
   return {
     ...status,
-    configured: Boolean(config && (config.githubEnabled || config.icloudEnabled)),
-    githubEnabled: Boolean(config?.githubEnabled),
+    configured: Boolean(config?.uid),
+    githubEnabled: false,
     unlocked: Boolean(passphrase),
     pending: Boolean(stored[PENDING_KEY]),
-    repository: config?.githubEnabled ? `${config.owner}/${config.repo}` : null,
-    icloudEnabled: Boolean(config?.icloudEnabled),
+    repository: config?.uid?'百度网盘':null,
+    icloudEnabled: false,
     syncMode: 'collaborative-v2',
   };
 }
@@ -148,11 +103,12 @@ export async function syncNow() {
   const chromeApi = getChrome();
   const config = await getConfig();
   const passphrase = await getPassphrase();
-  if (!config || (!config.githubEnabled && !config.icloudEnabled)) throw new Error('请先配置至少一个同步源');
+  if (!config?.uid) throw new Error('请先配置至少一个同步源');
   if (!passphrase) {
-    await setStatus({ state: 'locked', message: '同步密码未解锁；请在扩展窗口输入同步密码' }, true);
-    throw new Error('请先输入同步密码并解锁');
+    await setStatus({ state: 'locked', message: '请在插件设置中记住同步密码' }, true);
+    throw new Error('请在插件设置中记住同步密码');
   }
+  const client=createClient(config);await client.verifyPrivateRepository();const meta=await client.stat();const before=await fingerprint();const stamp=(await chromeApi.storage.local.get(STAMP_KEY))[STAMP_KEY];const same=stamp?.identity===identity(config);if(same&&stamp.sha&&!meta)throw new Error('云端文件消失，停止同步');if(same&&stamp.sha===meta?.sha&&stamp.local===before){await clearPending();return {ok:true,unchanged:true};}
   await setStatus({ state: 'syncing', message: '正在合并多端书签、处理删除标记和版本冲突…', startedAt: new Date().toISOString() }, true);
   try {
     const edgeTree = await chromeApi.bookmarks.getTree();
@@ -160,9 +116,9 @@ export async function syncNow() {
     const actorId = await getActorId();
     const baselineStored = await chromeApi.storage.local.get(BASELINE_KEY);
     let baselineDocument = null;
-    if (baselineStored[BASELINE_KEY]) {
+    if (same && baselineStored[BASELINE_KEY]) {
       try { baselineDocument = await decryptSnapshot(parseEnvelope(baselineStored[BASELINE_KEY]), passphrase); }
-      catch { baselineDocument = null; }
+      catch { throw new Error('本机基线无法解密，请检查密码'); }
     }
     const result = await syncCollaborative({
       providers: createProviders(config),
@@ -174,6 +130,7 @@ export async function syncNow() {
       applyDocument: applyRemoteDocument,
     });
     await saveBaseline(result.document, passphrase);
+    const written=result.providers[0]?.result?.sha;if(!written)throw new Error('未确认云端版本');await chromeApi.storage.local.set({[STAMP_KEY]:{identity:identity(config),sha:written,local:await fingerprint()}});
     const activeNodes = Object.values(result.document.nodes).filter((node) => !node.deleted);
     const counts = {
       bookmarks: activeNodes.filter((node) => node.type === 'bookmark').length,
@@ -301,21 +258,4 @@ export async function clearPending() {
   await getChrome().storage.local.set({ [PENDING_KEY]: false });
 }
 
-// Poll GitHub for phone edits without creating commits on unchanged data.
-export async function remoteSyncNeeded() {
-  const config=await getConfig(), passphrase=await getPassphrase();
-  if(!config?.githubEnabled || !passphrase) return false;
-  const status=await getStatus();
-  if(status.pending) return true;
-  const saved=await getChrome().storage.local.get(BASELINE_KEY);
-  if(!saved[BASELINE_KEY]) return false;
-  const baseline=await decryptSnapshot(parseEnvelope(saved[BASELINE_KEY]),passphrase);
-  const client=createClient(config);
-  await client.verifyPrivateRepository();
-  const file=await client.readFile();
-  if(!file) return false;
-  const remote=await decryptSnapshot(parseEnvelope(file.text),passphrase);
-  if(remote.vaultId!==baseline.vaultId) return false;
-  const canonical=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
-  return canonical([remote.vector,remote.nodes,remote.conflicts])!==canonical([baseline.vector,baseline.nodes,baseline.conflicts]);
-}
+export async function remoteSyncNeeded(){const c=await getConfig();if(!c?.uid||!await getPassphrase())return false;const stamp=(await getChrome().storage.local.get(STAMP_KEY))[STAMP_KEY];if(!stamp||stamp.identity!==identity(c)||stamp.local!==await fingerprint())return true;const client=createClient(c);await client.verifyPrivateRepository();const meta=await client.stat();return stamp.sha!==(meta?.sha??null);}

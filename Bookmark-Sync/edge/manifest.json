@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "LuQi Bookmark Sync",
   "version": "0.6.0",
-  "description": "Collaborative Edge and Safari bookmarks with encrypted multi-cloud sync, tombstones, conflict resolution and recovery.",
+  "description": "Encrypted Baidu Netdisk bookmark sync",
   "permissions": [
     "bookmarks",
     "storage",
@@ -10,7 +10,10 @@
     "nativeMessaging"
   ],
   "host_permissions": [
-    "https://api.github.com/*"
+    "https://pan.baidu.com/*",
+    "https://openapi.baidu.com/*",
+    "https://*.pcs.baidu.com/*",
+    "https://*.baidupcs.com/*"
   ],
   "background": {
     "service_worker": "background/service-worker.js",

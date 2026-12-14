@@ -26,7 +26,6 @@ async function refresh() {
   const version = status.revision ? `版本 r${status.revision}` : '';
   const health = status.conflictCount != null ? `冲突 ${status.conflictCount} · 回收站 ${status.deletedCount ?? 0}` : '';
   $('statusMeta').textContent = [status.repository, count, version, health, when, status.unlocked ? '已解锁' : '未解锁'].filter(Boolean).join(' · ');
-  $('passphrase').placeholder = status.unlocked ? '已解锁；可重新输入密码' : '输入至少 12 位同步密码';
 }
 
 async function runAction(button, type, extra = {}) {
@@ -45,14 +44,8 @@ async function runAction(button, type, extra = {}) {
   }
 }
 
-$('unlockSync').addEventListener('click', () => {
-  const passphrase = $('passphrase').value;
-  void runAction($('unlockSync'), 'UNLOCK', { passphrase });
-  $('passphrase').value = '';
-});
-$('lock').addEventListener('click', () => void runAction($('lock'), 'LOCK'));
 $('syncNow').addEventListener('click', () => void runAction($('syncNow'), 'SYNC_NOW'));
 $('openManager').addEventListener('click', () => chrome.tabs.create({url:chrome.runtime.getURL('manager/index.html')}));
-$('openOptions').addEventListener('click', () => chrome.runtime.openOptionsPage());
+$('openOptions').addEventListener('click', () => chrome.tabs.create({url:chrome.runtime.getURL('manager/index.html')+'#settings'}));
 
 refresh().catch((error) => showNotice(error.message, true));
