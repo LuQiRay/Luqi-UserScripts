@@ -1,5 +1,6 @@
 import {
   getStatus,
+  recordAutoSyncError,
   remoteSyncNeeded,
   lock,
   markPending,
@@ -17,14 +18,19 @@ import {
   restoreDeletedBookmark,
 } from './sync-engine.js';
 
+const AUTO_SYNC_KEY='unified:edgeAutoSync';
+const AUTO_SYNC_INTERVALS=[1,2,5,10,15,30,60];
+function normalizeAutoSync(value){return {enabled:value?.enabled!==false,minutes:AUTO_SYNC_INTERVALS.includes(Number(value?.minutes))?Number(value.minutes):5};}
 const POLL_ALARM = 'luqi-bookmark-sync-poll';
 const DEBOUNCE_ALARM = 'luqi-bookmark-sync-debounce';
 let activeSync = null;
 let syncRequestedWhileBusy = false;
 
+async function getAutoSync(){return normalizeAutoSync((await chrome.storage.local.get(AUTO_SYNC_KEY))[AUTO_SYNC_KEY]);}
 async function scheduleSync() {
   if (await shouldSuppressBookmarkEvents()) return;
   await markPending();
+  if(!(await getAutoSync()).enabled)return;
   // Chrome/Edge may clamp short alarms to the platform minimum. A 30-second
   // debounce batches rapid bookmark edits and import operations.
   await chrome.alarms.create(DEBOUNCE_ALARM, { delayInMinutes: 0.5 });
@@ -57,18 +63,13 @@ if (chrome.bookmarks.onImportEnded) {
   chrome.bookmarks.onImportEnded.addListener(() => { void scheduleSync(); });
 }
 
-chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === POLL_ALARM) {
-    if (!activeSync) void remoteSyncNeeded().then(needed => { if(needed) return runSyncOnce(); }).catch(()=>undefined);
-    return;
-  }
-  if (alarm.name !== DEBOUNCE_ALARM) return;
-  void runSyncOnce().catch(() => undefined);
-});
+async function runAutoCheck(force=false){if(!(await getAutoSync()).enabled||activeSync)return;try{if(force||await remoteSyncNeeded())await runSyncOnce();}catch(e){await recordAutoSyncError(e).catch(()=>{});}}
+chrome.alarms.onAlarm.addListener(alarm=>{if(alarm.name===POLL_ALARM||alarm.name===DEBOUNCE_ALARM)void runAutoCheck(alarm.name===DEBOUNCE_ALARM);});
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   const handlers = {
     GET_STATUS: () => getStatus(),
+    SET_AUTO_SYNC: async()=>{const p=normalizeAutoSync(message.policy);await chrome.storage.local.set({[AUTO_SYNC_KEY]:p});await ensurePoll();return p;},
     SAVE_CONFIG: () => saveConfig(message.config),
     VERIFY_CONFIG: () => verifyGitHubConfig(),
     VERIFY_ICLOUD: () => verifyICloudConfig(),
@@ -94,18 +95,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   return true;
 });
 
-chrome.runtime.onInstalled.addListener(() => {
-  void chrome.storage.local.get('luqiBookmarkSyncConfig').then(({ luqiBookmarkSyncConfig }) => {
-    if (!luqiBookmarkSyncConfig) {
-      void chrome.storage.local.set({
-        luqiBookmarkSyncStatus: { state: 'not-configured', message: '请先配置一个云端同步源' },
-      });
-    }
-  });
-});
-
-async function ensurePoll() {
-  if (!(await chrome.alarms.get(POLL_ALARM))) await chrome.alarms.create(POLL_ALARM,{periodInMinutes:5});
-}
-void ensurePoll().catch(()=>undefined);
-chrome.runtime.onStartup.addListener(()=>{void ensurePoll().then(()=>remoteSyncNeeded()).then(n=>{if(n)return runSyncOnce();}).catch(()=>undefined);});
+async function ensurePoll(){const p=await getAutoSync();const existing=await chrome.alarms.get(POLL_ALARM);if(!p.enabled){await chrome.alarms.clear(POLL_ALARM);await chrome.alarms.clear(DEBOUNCE_ALARM);return;}if(!existing||existing.periodInMinutes!==p.minutes){await chrome.alarms.clear(POLL_ALARM);await chrome.alarms.create(POLL_ALARM,{delayInMinutes:p.minutes,periodInMinutes:p.minutes});}}
+chrome.runtime.onInstalled.addListener(()=>{void ensurePoll().then(()=>runAutoCheck()).catch(()=>{});});
+chrome.runtime.onStartup.addListener(()=>{void ensurePoll().then(()=>runAutoCheck()).catch(()=>{});});
+void ensurePoll().catch(()=>{});

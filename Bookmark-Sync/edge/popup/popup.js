@@ -22,7 +22,7 @@ async function refresh() {
   $('statusText').textContent = status.message || '暂无同步记录';
   $('stateDot').className = `dot ${status.state === 'success' ? 'success' : status.state === 'partial' || status.state === 'error' ? 'error' : status.state === 'syncing' ? 'busy' : ''}`;
   const count = status.counts ? `书签 ${status.counts.bookmarks} 个 · 文件夹 ${status.counts.folders} 个` : '';
-  const when = formatDate(status.completedAt || status.failedAt);
+  const when = formatDate(status.state==='error'?status.failedAt:status.lastCheckedAt||status.completedAt);
   const version = status.revision ? `版本 r${status.revision}` : '';
   const health = status.conflictCount != null ? `冲突 ${status.conflictCount} · 回收站 ${status.deletedCount ?? 0}` : '';
   $('statusMeta').textContent = [status.repository, count, version, health, when, status.unlocked ? '已解锁' : '未解锁'].filter(Boolean).join(' · ');
