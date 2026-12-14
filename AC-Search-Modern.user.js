@@ -6,7 +6,7 @@
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-end
-// @version  2.5.7
+// @version  2.5.8
 // @homepageURL https://github.com/LuQiRay/Luqi-UserScripts
 // @supportURL  https://github.com/LuQiRay/Luqi-UserScripts/issues
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
@@ -36,6 +36,9 @@
 // @match      *://duckduckgo.com/*
 // @match      *://www.duckduckgo.com/*
 // @match      *://html.duckduckgo.com/*
+// @match      *://search.brave.com/*
+// @match      *://search.yahoo.com/*
+// @match      *://search.yahoo.co.jp/*
 // @match      *://google.com/search*
 // @match      *://google.com/webhp*
 // @match      *://www.google.com/search*
@@ -384,6 +387,7 @@
 // @grant    GM_addValueChangeListener
 // @grant    unsafeWindow
 // @namespace https://github.com/LuQiRay/Luqi-UserScripts
+// @notes      2.5.8: Brave、Yahoo 接入结果净化与悬浮切换；修复 DuckDuckGo 桌面居中；扩展 AI 入口并区分中国/海外。
 // @notes      2.5.7: 百度手机首页隐藏新闻推荐信息流及顶部推广横幅。
 // @notes      2.5.6: 百度首页隐藏我的常用、热搜榜及下方推荐区域。
 // @notes      2.5.5: 移除 GitHub 汉化模块及独立设置，清理重复元数据声明。
@@ -510,6 +514,7 @@
   }
   // V2.4: local release notes. No startup requests or update popups.
   const AC_RELEASES = [
+  ["2.5.8", "搜索引擎与 AI 入口增强", ["修复 Brave、Yahoo 未识别导致净化与悬浮切换栏不运行的问题。", "修复 DuckDuckGo 桌面单列居中；AI 搜索新增 Kimi、GLM、混元、Gemini、Muse、Claude，并分为中国 AI 与海外 AI。"]],
   ["2.5.7", "百度手机首页净化", ["隐藏百度手机首页新闻、热搜、推荐文章和图文信息流，以及顶部运营推广横幅。", "沿用移动端隐藏搜索推荐开关，仅作用于百度首页，保留搜索表单、Logo、个人中心和搜索结果。"]],
   ["2.5.6", "百度首页净化", ["隐藏百度桌面首页我的常用、热搜榜、下方推荐区域及搜索框推广占位文字，保留搜索框。", "沿用百度桌面深度净化开关，不改变搜索结果规则。"]],
   ["2.5.5", "移除 GitHub 汉化与重复声明清理", ["移除 GitHub 页面汉化模块、网站匹配规则及设置开关。", "清理重复的 @homepageURL、@supportURL 和冗余 @homepage 声明；保留 GitHub 仓库链接与手动检查更新。"]],
@@ -683,7 +688,7 @@
   const acMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
     (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform || '')) ||
     /^(?:m|mc)\.baidu\.com$/i.test(location.hostname) || (/(^|\.)baidu\.com$/i.test(location.hostname) && document.body?.classList.contains('cos-wise')) || matchMedia('(max-width: 700px)').matches;
-  const acMobileEngines = ['google','bing','baidu','duck'];
+  const acMobileEngines = ['google','bing','baidu','duck','brave','yahoo'];
   const MyApi = (() => {
     /**
      * @param cssText CSS的内容，如果是less的话，需要编译后的
@@ -1148,6 +1153,8 @@
       this.bing = this._s_bing()
       this.haosou = this._s_haosou()
       this.duck = this._s_duck()
+      this.brave = this._s_brave()
+      this.yahoo = this._s_yahoo()
       this.baidu_xueshu = this._s_baidu_xueshu()
       this.google_scholar = this._s_google_scholar()
     }
@@ -1291,6 +1298,32 @@
           HT_insert: ["id(\"b_results\")/li[@class=\"b_pag\"]", 1], // 1 = beforebegin; 2 = beforeend
           replaceE: "id(\"b_results\")//nav[@role=\"navigation\"]",
         }
+      }
+    }
+
+    _s_brave() {
+      return {
+        SiteTypeID: 11,
+        MainType: "#results > div:has(.snippet-title), #results .snippet",
+        Stype_Normal: ".snippet-title a, a.snippet-title, h2 a",
+        FaviconType: ".snippet-url, cite",
+        FaviconAddTo: ".snippet-title, h2",
+        CounterType: "#results .snippet-title, #results h2",
+        BlockType: ".snippet-title, h2",
+        MultiPageType: "#results",
+      }
+    }
+
+    _s_yahoo() {
+      return {
+        SiteTypeID: 12,
+        MainType: "#web .algo",
+        Stype_Normal: ".compTitle a, h3 a, a[data-ylk*='slk:ttl']",
+        FaviconType: ".compUrl, .fz-ms, cite",
+        FaviconAddTo: ".compTitle, h3",
+        CounterType: "#web .algo .compTitle, #web .algo h3",
+        BlockType: ".compTitle, h3",
+        MultiPageType: "#web",
       }
     }
 
@@ -1491,6 +1524,8 @@
           optimizeDuck: true, // 是否开启优化
           ...new BaseConfig()
         },
+        brave: { ...new BaseConfig() },
+        yahoo: { ...new BaseConfig() },
         haosou: {
           ...new BaseConfig(false)
         }
@@ -1799,13 +1834,16 @@
 
     _getSiteName() {
       const specialRule = {
+        'search.brave.com': 'brave',
+        'search.yahoo.com': 'yahoo',
+        'search.yahoo.co.jp': 'yahoo',
         'xueshu.baidu.com': 'baidu_xueshu',
         'scholar.google.com': 'google_scholar',
         'so.com': 'haosou',
       }
       let useRule = Object.keys(specialRule).find(one => location.host.includes(one))
       if (!useRule) {
-        useRule = location.host.replace(/.*(baidu|google|bing|duck).*/, '$1')
+        useRule = location.host.replace(/.*(baidu|google|bing|duck|brave|yahoo).*/, '$1')
       } else {
         return specialRule[useRule]
       }
@@ -1922,6 +1960,14 @@
         adList.forEach(one => one.remove())
       }
 
+      function removeBraveAd() {
+        document.querySelectorAll('#results > div[data-type="ad"], #results .snippet[data-type="ad"], #results [data-testid="ad"], #results .ad-result').forEach(node=>node.remove());
+      }
+
+      function removeYahooAd() {
+        document.querySelectorAll('#web .algo[data-ad], #web .algo:has(.adLabel), #web .algo:has(.compSponsored), #web .compSponsored').forEach(node=>node.remove());
+      }
+
       function removeHaosouAd() {
         MyApi.safeRemoveAd("#so_kw-ad");
         MyApi.safeRemoveAd("#m-spread-left");
@@ -1935,6 +1981,8 @@
         removeBaiduAd,
         removeGoogleAd,
         removeBingAd,
+        removeBraveAd,
+        removeYahooAd,
         removeHaosouAd
       }
     }
@@ -2073,7 +2121,7 @@ button.ac-modern-reveal[hidden]{display:none!important;}
       }
       const engine = CONST.options.siteName;
       if (acMobile) $('.intro').textContent='点击结果下方的屏蔽按钮即可屏蔽网站；屏蔽后可撤销，或在规则页管理。';
-      const names = { baidu:'百度', google:'Google', bing:'Bing', duck:'DuckDuckGo', haosou:'360 搜索', baidu_xueshu:'百度学术', google_scholar:'Google 学术' };
+      const names = { baidu:'百度', google:'Google', bing:'Bing', duck:'DuckDuckGo', brave:'Brave', yahoo:'Yahoo', haosou:'360 搜索', baidu_xueshu:'百度学术', google_scholar:'Google 学术' };
       const siteKey = engine === 'google_scholar' ? 'google' : engine === 'baidu_xueshu' ? 'baidu' : engine;
       $('#engine').textContent = (names[engine] || engine) + ' · V' + AC_VERSION + ' · LuQi UserScripts' + (acMobile && acMobileEngines.includes(engine) ? ' · 移动端' : '');
       $('#aboutVersion').textContent='V'+AC_VERSION;
@@ -3571,7 +3619,19 @@ body[data-ac-desktop-center="duck"] .react-results--main #links{box-sizing:borde
 body[data-ac-desktop-center="duck"] .react-results--main [data-ac-modern-result],
 body[data-ac-desktop-center="duck"] #links [data-ac-modern-result]{box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;float:none!important;margin-inline:0!important;}
 body[data-ac-desktop-center="duck"] #react-layout .react-results--sidebar,
-body[data-ac-desktop-center="duck"] #react-layout .sidebar--right{display:none!important;}
+body[data-ac-desktop-center="duck"] #react-layout .sidebar--right,
+body[data-ac-desktop-center="duck"] section[data-testid="sidebar"]{display:none!important;}
+/* Current DuckDuckGo React layout: center the mainline column itself, not only its inner list. */
+body[data-ac-desktop-center="duck"] #react-layout,
+body[data-ac-desktop-center="duck"] #web_content_wrapper{box-sizing:border-box!important;width:100%!important;max-width:none!important;margin-inline:0!important;padding-inline:0!important;}
+body[data-ac-desktop-center="duck"] #react-layout > div,
+body[data-ac-desktop-center="duck"] #react-layout > div > div{box-sizing:border-box!important;width:100%!important;max-width:none!important;margin-inline:0!important;}
+body[data-ac-desktop-center="duck"] #react-layout section[data-testid="mainline"],
+body[data-ac-desktop-center="duck"] #react-layout [data-area="mainline"],
+body[data-ac-desktop-center="duck"] #react-layout ol.react-results--main,
+body[data-ac-desktop-center="duck"] #react-layout #links.results.js-results{box-sizing:border-box!important;display:block!important;width:min(var(--ac-center-width),calc(100% - 2 * var(--ac-center-gap)))!important;max-width:var(--ac-center-width)!important;min-width:0!important;margin-left:auto!important;margin-right:auto!important;float:none!important;position:relative!important;left:auto!important;right:auto!important;transform:none!important;}
+body[data-ac-desktop-center="duck"] #react-layout ol.react-results--main > li,
+body[data-ac-desktop-center="duck"] #react-layout #links.results.js-results > .result{box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin-inline:0!important;}
 @media (max-width:900px){body[data-ac-desktop-center]{--ac-center-gap:16px;}}
 @media (min-width:1500px){
 body[data-ac-desktop-center="google"][data-ac-center-sidebar="1"] #rhs{display:block!important;box-sizing:border-box!important;position:absolute!important;top:0!important;left:calc(50% + var(--ac-center-width) / 2 + var(--ac-center-gap))!important;right:auto!important;width:min(300px,calc((100% - var(--ac-center-width)) / 2 - 2 * var(--ac-center-gap)))!important;min-width:0!important;max-width:none!important;margin-inline:0!important;float:none!important;transform:none!important;}
@@ -5623,10 +5683,16 @@ module.exports = QRCode;
       {"group":2,"id":"bili","label":"哔哩哔哩","mark":"B站","color":"#1686b5","url":"https://search.bilibili.com/all","param":"keyword"},
       {"group":2,"id":"youtube","label":"YouTube","mark":"YT","color":"#cc0000","url":"https://www.youtube.com/results","param":"search_query"},
       {"group":2,"id":"x","label":"X","mark":"X","color":"#171717","url":"https://x.com/search?src=typed_query","param":"q"},
-      {"group":3,"id":"chatgpt","label":"ChatGPT","mark":"AI","color":"#16806d","url":"https://chatgpt.com/?hints=search","param":"q"},
-      {"group":3,"id":"doubao","label":"豆包","mark":"豆","color":"#4568e8","url":"https://www.doubao.com/chat/","param":"q"},
+      {"group":3,"id":"doubao","label":"豆包","mark":"豆","color":"#4568e8","url":"https://www.doubao.com/chat/","param":"q","section":"中国 AI"},
       {"group":3,"id":"qianwen","label":"千问","mark":"千","color":"#6954d9","url":"https://www.qianwen.com/","param":"q"},
-      {"group":3,"id":"deepseek","label":"DeepSeek","mark":"DS","color":"#4d6bfe","url":"https://chat.deepseek.com/","param":"q"}
+      {"group":3,"id":"deepseek","label":"DeepSeek","mark":"DS","color":"#4d6bfe","url":"https://chat.deepseek.com/","param":"q"},
+      {"group":3,"id":"kimi","label":"Kimi","mark":"K","color":"#1677ff","url":"https://www.kimi.com/","param":"q"},
+      {"group":3,"id":"glm","label":"GLM","mark":"GLM","color":"#3867d6","url":"https://chatglm.cn/","param":"q"},
+      {"group":3,"id":"hunyuan","label":"混元","mark":"混","color":"#2468d8","url":"https://hunyuan.tencent.com/","param":"q"},
+      {"group":3,"id":"chatgpt","label":"ChatGPT","mark":"AI","color":"#16806d","url":"https://chatgpt.com/?hints=search","param":"q","section":"海外 AI","dividerBefore":true},
+      {"group":3,"id":"gemini","label":"Gemini","mark":"G","color":"#4285f4","url":"https://gemini.google.com/app","param":"q"},
+      {"group":3,"id":"muse","label":"Muse","mark":"M","color":"#5b5bd6","url":"https://muse.ai/","param":"q"},
+      {"group":3,"id":"claude","label":"Claude","mark":"C","color":"#bd7955","url":"https://claude.ai/new","param":"q"}
     ];
     const host = document.createElement('div'); host.id='ac-search-switcher'; host.hidden=true;
     const root=host.attachShadow({mode:'open'});
@@ -5640,7 +5706,7 @@ module.exports = QRCode;
       .panel{width:180px;max-width:calc(100vw - 24px);max-height:calc(100vh - 30px);overflow:auto;overscroll-behavior:contain;background:var(--bg);border:1px solid var(--line);border-radius:15px;padding:7px;box-shadow:0 5px 22px #0f172a18}
       [hidden]{display:none!important}.head{display:flex;align-items:center;gap:6px;justify-content:space-between;padding:3px 4px 7px}.head strong{font-size:12px;color:var(--muted);font-weight:600}.close{background:none;border:0;color:var(--muted);font-size:22px;width:30px;height:30px;border-radius:8px;line-height:1;padding:0}.close:hover{background:var(--hover)}
       .query{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 5px 8px;border-bottom:1px solid var(--line);margin:0 0 4px}
-      .categories{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:5px 0 8px}.category{border:1px solid var(--line);background:var(--bg);border-radius:7px;min-height:34px;padding:5px 2px;color:var(--muted);font-size:11px}.category[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--hover);font-weight:700}.category:hover{background:var(--hover)}nav{display:grid;gap:3px}.hint{font-size:10px;color:var(--muted);padding:6px 4px 2px;line-height:1.5;margin:0}.label{overflow:hidden;text-overflow:ellipsis}a{display:flex;align-items:center;gap:8px;min-height:39px;border-radius:9px;padding:5px 6px;text-decoration:none!important;white-space:nowrap;cursor:pointer;border:1px solid transparent}a:hover,a:focus-visible{background:var(--hover)}a[aria-current=page]{background:var(--hover);border-color:var(--line);cursor:default;color:var(--accent)}.mark{display:grid;place-items:center;width:26px;height:26px;flex:0 0 26px;color:#fff;border-radius:7px;font-weight:700;font-size:14px}.mark[data-small]{font-size:10px}.label{font-size:12px;font-weight:500}.current{margin-left:auto;font-size:10px;color:var(--accent)}
+      .categories{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:5px 0 8px}.category{border:1px solid var(--line);background:var(--bg);border-radius:7px;min-height:34px;padding:5px 2px;color:var(--muted);font-size:11px}.category[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--hover);font-weight:700}.category:hover{background:var(--hover)}nav{display:grid;gap:3px}.hint{font-size:10px;color:var(--muted);padding:6px 4px 2px;line-height:1.5;margin:0}.label{overflow:hidden;text-overflow:ellipsis}.engine-section{grid-column:1/-1;padding:8px 6px 4px;color:var(--muted);font-size:10px;font-weight:700;letter-spacing:.04em}.engine-section[data-divider]{border-top:1px solid var(--line);margin-top:5px;padding-top:10px}a{display:flex;align-items:center;gap:8px;min-height:39px;border-radius:9px;padding:5px 6px;text-decoration:none!important;white-space:nowrap;cursor:pointer;border:1px solid transparent}a:hover,a:focus-visible{background:var(--hover)}a[aria-current=page]{background:var(--hover);border-color:var(--line);cursor:default;color:var(--accent)}.mark{display:grid;place-items:center;width:26px;height:26px;flex:0 0 26px;color:#fff;border-radius:7px;font-weight:700;font-size:14px}.mark[data-small]{font-size:10px}.label{font-size:12px;font-weight:500}.current{margin-left:auto;font-size:10px;color:var(--accent)}
       :host([data-compact]){left:max(5px,env(safe-area-inset-left,0px))!important;top:auto!important;bottom:calc(105px + env(safe-area-inset-bottom,0px))!important;transform:none!important}.panel{max-height:calc(100dvh - 140px)}:host([data-compact]) .panel{width:192px}:host([data-compact]) .category{min-height:44px}:host([data-compact]) a{min-height:44px}:host([data-compact]) .close{width:44px;height:44px}
       .copy-query{width:100%;min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--hover);color:var(--accent);font-size:12px;margin-top:6px;padding:6px;}:host([data-compact]) .copy-query{min-height:44px}
       .category[data-group="4"]{grid-column:1/-1}.tools{display:grid;gap:6px}.tools button,.tools select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:6px;width:100%}.tools button:hover{background:var(--hover)}.tools button:disabled{opacity:.5;cursor:default}.tools .tool-detail{border:1px solid var(--line);border-radius:8px;padding:6px;display:grid;gap:6px}.tools canvas{display:block;width:100%;height:auto;image-rendering:pixelated;background:white}.tools label,.tools output{font-size:11px;color:var(--muted)}.tools textarea{width:100%;min-height:78px;resize:vertical;font:11px/1.4 sans-serif;background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:5px}.tools [hidden]{display:none!important}.image-list{display:grid;gap:8px;max-height:280px;overflow:auto}.image-list img{width:100%;max-height:100px;object-fit:contain}.image-list a{white-space:normal;overflow-wrap:anywhere;display:block;font-size:11px}.tools input[type=range]{width:100%}
@@ -5713,6 +5779,7 @@ module.exports = QRCode;
       activeGroup=index;
       for(const [i,b] of categoryButtons.entries())b.setAttribute('aria-pressed',String(i===index));
       for(const engine of engines){const a=links.get(engine.id);if(a)a.hidden=engine.group!==index;}
+      for(const section of nav.querySelectorAll('.engine-section'))section.hidden=index!==Number(section.dataset.group);
       copyQuery.hidden=index!==3;
       tools.hidden=index!==4;
       if(index===4) syncRefresh();
@@ -5722,6 +5789,7 @@ module.exports = QRCode;
       const b=document.createElement('button');b.type='button';b.className='category';b.dataset.group=String(i);b.textContent=name;b.setAttribute('aria-pressed',String(i===0));b.addEventListener('click',()=>selectGroup(i));categories.append(b);categoryButtons.push(b);
     }
     for(const engine of engines){
+      if(engine.section){const section=document.createElement('div');section.className='engine-section';section.dataset.group=String(engine.group);if(engine.dividerBefore)section.dataset.divider='';section.textContent=engine.section;nav.append(section);}
       const a=document.createElement('a');a.dataset.engine=engine.id;a.referrerPolicy='no-referrer';if(engine.prefix)a.title=engine.label+' · Google 站点限定搜索';
       const mark=document.createElement('span');mark.className='mark';mark.textContent=engine.mark;mark.style.backgroundColor=engine.color;mark.setAttribute('aria-hidden','true');if(engine.mark.length>1)mark.dataset.small='';
       const label=document.createElement('span');label.className='label';label.textContent=engine.label;
@@ -5749,6 +5817,8 @@ module.exports = QRCode;
       else if(site==='google'&&path==='/search')keys=['q'];
       else if(site==='bing'&&path==='/search')keys=['q'];
       else if(site==='duck'&&/^\/(?:html\/?|lite\/?)?$/.test(path))keys=['q'];
+      else if(site==='brave'&&path==='/search')keys=['q'];
+      else if(site==='yahoo'&&path==='/search')keys=['p'];
       else if(site==='haosou'&&/^\/s\/?$/.test(path))keys=['q'];
       else if(site==='google_scholar'&&path==='/scholar')keys=['q'];
       else if(site==='baidu_xueshu'&&/^\/s\/?$/.test(path))keys=['wd','word','q'];
@@ -5759,7 +5829,7 @@ module.exports = QRCode;
     function setOpen(open){panel.hidden=!open;toggle.hidden=open;toggle.setAttribute('aria-expanded',String(open));}
     let lastSignature='', userToggled=false;
     const wide=matchMedia('(min-width: 1240px)');
-    function compact(){return acMobile||!wide.matches||!['baidu','google','bing','duck'].includes(CONST.options.siteName)||Number(CONST.curConfig.adsStyleMode)!==2||!CONST.curConfig.adsStyleEnable;}
+    function compact(){return acMobile||!wide.matches||!['baidu','google','bing','duck','brave','yahoo'].includes(CONST.options.siteName)||Number(CONST.curConfig.adsStyleMode)!==2||!CONST.curConfig.adsStyleEnable;}
     function update(){
       if(toolPageURL!==location.href){stopScroll();toolPageURL=location.href;if(captureURL)URL.revokeObjectURL(captureURL);captureURL='';captureLink.hidden=true;imageURLs=[];tools.querySelector('.image-list').replaceChildren();detail('images').hidden=true;}
       syncRefresh();if(qrURL&&qrURL!==location.href){detail('qr').hidden=true;qrURL='';} 
@@ -5919,6 +5989,14 @@ module.exports = QRCode;
       }
       PageFunc.bingAutoScrollFix()
       PageFunc.bingFaviconPagerFix()
+    }, 300, 10000000)
+    /***Brave***/
+    CONST.addIntervalTrigger('brave', 'body', () => {
+      if (CONST.curConfig.isAdsEnable) PageFunc.removeAds.removeBraveAd();
+    }, 300, 10000000)
+    /***Yahoo***/
+    CONST.addIntervalTrigger('yahoo', 'body', () => {
+      if (CONST.curConfig.isAdsEnable) PageFunc.removeAds.removeYahooAd();
     }, 300, 10000000)
     /***DuckDuckgo***/
     CONST.addIntervalTrigger('duck', 'body', () => {
