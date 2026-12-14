@@ -1,8 +1,9 @@
 // ==UserScript==
 // @name         Bookmark Sync
 // @namespace    luqi.bookmark.sync
-// @version      0.7.0
+// @version      0.7.1
 // @description  Shared bookmark manager for Edge and Safari; encrypted GitHub sync
+// @match        https://luqiray.github.io/UserScripts/Bookmark-Sync/*
 // @match        https://example.com/*
 // @noframes
 // @run-at       document-idle
@@ -1057,7 +1058,9 @@ class LiteVault {
 
 async function startLite(){
  const nativePage = location.protocol==='chrome-extension:' && location.pathname==='/manager/index.html' && typeof chrome!=='undefined' && !!chrome.runtime?.id;
- if(!nativePage && (location.origin!=='https://example.com'||location.pathname!=='/'||!['#bookmarks','#luqi-bookmarks'].includes(location.hash)||window.top!==window.self))return;
+ const dedicatedPage = location.origin==='https://luqiray.github.io' && ['/UserScripts/Bookmark-Sync/','/UserScripts/Bookmark-Sync/index.html'].includes(location.pathname);
+ const legacyPage = location.origin==='https://example.com' && location.pathname==='/' && ['#bookmarks','#luqi-bookmarks'].includes(location.hash);
+ if(!nativePage && ((!dedicatedPage&&!legacyPage)||window.top!==window.self))return;
  const host=document.createElement('div');host.style.cssText='position:fixed;inset:0;z-index:2147483647';document.documentElement.append(host);const root=host.attachShadow({mode:'closed'});
  const el=(tag,text,parent)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(parent)parent.append(n);return n;};
  const style=el('style',`*{box-sizing:border-box} [hidden]{display:none!important} :host{color-scheme:light dark} main{--bg:#f4f6fa;--card:#fff;--ink:#172033;--muted:#66758a;--line:#e4e9f1;--accent:#3467ec;--soft:#edf2ff;height:100%;overflow:auto;overscroll-behavior:contain;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:max(20px,env(safe-area-inset-top)) 16px max(32px,env(safe-area-inset-bottom));} section{max-width:640px;margin:auto} h1{font-size:32px;font-weight:750;letter-spacing:-1.4px;margin:8px 0 4px} h2{font-size:17px;margin:0 0 12px} p{margin:8px 0;line-height:1.5} .eyebrow{font-size:11px;font-weight:750;letter-spacing:2px;color:var(--accent)} .status{color:var(--muted);font-size:13px;margin:0 0 22px} .panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin:12px 0;box-shadow:0 5px 24px #18274b08} label{display:block;color:var(--muted);font-size:12px;font-weight:650;margin-top:12px} input,button,select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin:4px 0;color:var(--ink);background:var(--card);min-height:44px} input,select{width:100%;font-size:16px} input:focus{outline:2px solid var(--accent);outline-offset:1px} button{cursor:pointer;font-weight:600;touch-action:manipulation} button:active{opacity:.65} .bar{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0} .tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px;gap:3px;margin:14px 0} .tabs button{font-size:13px;padding:8px 2px;border:0;margin:0;background:transparent;color:var(--muted)} .tabs button[aria-pressed=true]{background:var(--soft);color:var(--accent)} .item{background:var(--card);border:1px solid var(--line);padding:14px 16px;border-radius:16px;margin:8px 0;overflow-wrap:anywhere} .item strong{font-size:16px;font-weight:650} .item button{font-size:13px;min-height:40px;padding:7px 12px;margin-right:6px} small{display:block;color:var(--muted);font-size:12px;margin:6px 0;overflow:hidden;text-overflow:ellipsis} a{color:var(--accent);text-decoration:none;font-weight:600;margin-right:12px} .primary{background:var(--accent);color:#fff;border-color:transparent} .panel>.primary{width:100%;margin-top:14px} .provider{padding:12px 0;border-top:1px solid var(--line)} .provider strong{font-size:15px} .provider p{font-size:13px;color:var(--muted)} .search{background:var(--card);border-radius:16px;padding:12px 16px} .empty{color:var(--muted);text-align:center;padding:30px 10px} @media(prefers-color-scheme:dark){main{--bg:#10141d;--card:#1b2230;--ink:#edf1f8;--muted:#a1aec2;--line:#303b4d;--accent:#83a5ff;--soft:#263552}.primary{background:#416de2;color:#fff}}`,root);
