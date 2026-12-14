@@ -1,6 +1,7 @@
 import { createSnapshot } from '../shared/bookmark-model.js';
 import { BaiduClient } from '../providers/baidu-client.js';
 import { sendFeishu,nativeFeishuTransport } from '../shared/feishu.js';
+import { syncSettings } from '../shared/settings-sync.js';
 import { syncCollaborative, readCollaborativeProvider } from '../shared/collaborative-sync.js';
 import { RecoveryManager } from '../shared/recovery.js';
 import { listDeletedNodes, mergeDocuments, resolveConflict, restoreNode, restoreDocumentVersion } from '../shared/collaborative-bookmarks.js';
@@ -100,6 +101,7 @@ export async function shouldSuppressBookmarkEvents() {
   return Number(stored[SUPPRESS_UNTIL_KEY] ?? 0) > Date.now();
 }
 
+async function syncCloudSettings(config,pass){const storage=getChrome().storage.local;const read=async(k,f=null)=>(await storage.get('unified:'+k))['unified:'+k]??f;const write=(k,v)=>storage.set({['unified:'+k]:v});const client=new BaiduClient(config,(url,options)=>fetch(url,{...options,credentials:'omit'}),async c=>write('bdconfig',c),'settings.enc.json');return syncSettings({client,pass,actor:await getActorId(),read,write});}
 async function notifySync(kind){try{const cfg=(await getChrome().storage.local.get('unified:feishu'))['unified:feishu'];await sendFeishu(cfg,kind,'Edge 后台',nativeFeishuTransport);}catch(e){console.warn('Feishu notification failed:',e.message);}}
 export async function syncNow() {
   const chromeApi = getChrome();
@@ -112,7 +114,7 @@ export async function syncNow() {
   }
   await setStatus({state:'syncing',message:'正在检查百度网盘账号和文件版本…',startedAt:new Date().toISOString()},true);
   try {
-  const client=createClient(config);await client.verifyPrivateRepository();const meta=await client.stat();const before=await fingerprint();const stamp=(await chromeApi.storage.local.get(STAMP_KEY))[STAMP_KEY];const same=stamp?.identity===identity(config);if(same&&stamp.sha&&!meta)throw new Error('云端文件消失，停止同步');if(same&&stamp.sha===meta?.sha&&stamp.local===before){await setStatus({state:'success',message:'已检查，本地与云端无变化',completedAt:new Date().toISOString()},false);return {ok:true,unchanged:true};}
+  const client=createClient(config);await client.verifyPrivateRepository();try{await syncCloudSettings(config,passphrase);}catch(e){console.warn('Settings sync failed:',e.message);}const meta=await client.stat();const before=await fingerprint();const stamp=(await chromeApi.storage.local.get(STAMP_KEY))[STAMP_KEY];const same=stamp?.identity===identity(config);if(same&&stamp.sha&&!meta)throw new Error('云端文件消失，停止同步');if(same&&stamp.sha===meta?.sha&&stamp.local===before){await setStatus({state:'success',message:'已检查，本地与云端无变化',completedAt:new Date().toISOString()},false);return {ok:true,unchanged:true};}
   await setStatus({ state: 'syncing', message: '正在合并多端书签、处理删除标记和版本冲突…', startedAt: new Date().toISOString() }, true);
     const edgeTree = await chromeApi.bookmarks.getTree();
     const snapshot = createSnapshot(edgeTree);
@@ -263,4 +265,4 @@ export async function clearPending() {
   await getChrome().storage.local.set({ [PENDING_KEY]: false });
 }
 
-export async function remoteSyncNeeded(){const c=await getConfig();if(!c?.uid||!await getPassphrase())return false;const stamp=(await getChrome().storage.local.get(STAMP_KEY))[STAMP_KEY];if(!stamp||stamp.identity!==identity(c)||stamp.local!==await fingerprint())return true;const client=createClient(c);await client.verifyPrivateRepository();const meta=await client.stat();return stamp.sha!==(meta?.sha??null);}
+export async function remoteSyncNeeded(){const c=await getConfig();if(!c?.uid||!await getPassphrase())return false;const stamp=(await getChrome().storage.local.get(STAMP_KEY))[STAMP_KEY];if(!stamp||stamp.identity!==identity(c)||stamp.local!==await fingerprint())return true;const client=createClient(c);await client.verifyPrivateRepository();try{await syncCloudSettings(c,await getPassphrase());}catch(e){console.warn('Settings sync failed:',e.message);}const meta=await client.stat();return stamp.sha!==(meta?.sha??null);}
