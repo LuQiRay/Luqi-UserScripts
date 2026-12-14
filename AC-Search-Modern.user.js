@@ -6,7 +6,7 @@
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-end
-// @version  2.5.10
+// @version  2.6.0
 // @homepageURL https://github.com/LuQiRay/Luqi-UserScripts
 // @supportURL  https://github.com/LuQiRay/Luqi-UserScripts/issues
 // @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
@@ -516,6 +516,7 @@
   }
   // V2.4: local release notes. No startup requests or update popups.
   const AC_RELEASES = [
+  ["2.6.0", "版本升级", ["版本号升级至 2.6.0；本次仅更新版本标识，现有功能、净化规则与配置保持不变。"]],
   ["2.5.10", "修复侧边栏初始化故障", ["修复快捷工具图标初始化时引用尚未声明的 tools 变量，导致 bindSearchSwitcher 中断、侧边栏整体不显示的问题。", "调整初始化顺序：先获取快捷工具容器，再统一注入操作图标；保留 V2.5.9 的品牌图标和工具图标。"]],
   ["2.5.9", "服务入口与快捷操作图标", ["搜索引擎、论坛、内容平台和 AI 服务入口改为显示品牌 favicon；图标加载失败时自动回退到彩色文字标识。", "分类导航和二维码、刷新、复制、截图、图片提取、自动滚动等操作增加统一线框图标。"]],
   ["2.5.8", "搜索引擎与 AI 入口增强", ["修复 Brave、Yahoo 未识别导致净化与悬浮切换栏不运行的问题。", "修复 DuckDuckGo 桌面单列居中；AI 搜索新增 Kimi、GLM、混元、Gemini、Muse、Claude，并分为中国 AI 与海外 AI。"]],
