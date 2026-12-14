@@ -1,5 +1,6 @@
 import { createSnapshot } from '../shared/bookmark-model.js';
 import { BaiduClient } from '../providers/baidu-client.js';
+import { sendFeishu,nativeFeishuTransport } from '../shared/feishu.js';
 import { syncCollaborative, readCollaborativeProvider } from '../shared/collaborative-sync.js';
 import { RecoveryManager } from '../shared/recovery.js';
 import { listDeletedNodes, mergeDocuments, resolveConflict, restoreNode, restoreDocumentVersion } from '../shared/collaborative-bookmarks.js';
@@ -99,6 +100,7 @@ export async function shouldSuppressBookmarkEvents() {
   return Number(stored[SUPPRESS_UNTIL_KEY] ?? 0) > Date.now();
 }
 
+async function notifySync(kind){try{const cfg=(await getChrome().storage.local.get('unified:feishu'))['unified:feishu'];await sendFeishu(cfg,kind,'Edge 后台',nativeFeishuTransport);}catch(e){console.warn('Feishu notification failed:',e.message);}}
 export async function syncNow() {
   const chromeApi = getChrome();
   const config = await getConfig();
@@ -149,9 +151,11 @@ export async function syncNow() {
       deletedCount: result.deleted,
       providers: result.providers.map(({ id, label, ok, error }) => ({ id, label, ok, error: error ?? null })),
     }, result.partial);
+    await notifySync('success');
     return { ok: true, partial: result.partial, revision: result.revision, counts, conflictCount: result.conflicts.length, deletedCount: result.deleted, providers: result.providers };
   } catch (error) {
     await setStatus({ state: 'error', message: error?.message || '同步失败', failedAt: new Date().toISOString() }, true);
+    await notifySync('failure');
     throw error;
   }
 }

@@ -13,7 +13,9 @@
     "https://pan.baidu.com/*",
     "https://openapi.baidu.com/*",
     "https://*.pcs.baidu.com/*",
-    "https://*.baidupcs.com/*"
+    "https://*.baidupcs.com/*",
+    "https://open.feishu.cn/*",
+    "https://open.larksuite.com/*"
   ],
   "background": {
     "service_worker": "background/service-worker.js",
