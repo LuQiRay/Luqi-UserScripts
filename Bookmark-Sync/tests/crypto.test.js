@@ -32,8 +32,12 @@ test('envelope serialization and parsing round trip', async () => {
 });
 
 test('weak passphrases and tampered envelope are rejected', async () => {
-  await assert.rejects(() => encryptSnapshot(snapshot, 'short'), /at least 12 characters/);
+  await assert.rejects(() => encryptSnapshot(snapshot, 'short'), /at least 8 characters/);
   const envelope = await encryptSnapshot(snapshot, password, { iterations: 100_000 });
   const tampered = { ...envelope, ciphertext: `${envelope.ciphertext.slice(0, -4)}AAAA` };
   await assert.rejects(() => decryptSnapshot(tampered, password), /wrong passphrase or corrupted data/);
 });
+
+ test('eight-character passphrase is accepted', async () => {
+ const data={test:true}; const envelope=await encryptSnapshot(data,'Abcd1234'); assert.deepEqual(await decryptSnapshot(envelope,'Abcd1234'),data);
+ });
