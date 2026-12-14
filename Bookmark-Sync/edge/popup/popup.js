@@ -30,17 +30,17 @@ async function refresh() {
 
 async function runAction(button, type, extra = {}) {
   button.disabled = true;
-  showNotice('正在处理…');
+  showNotice('正在检查百度网盘并同步…');const original=button.textContent;button.textContent='同步中…';
   try {
     const response = await send(type, extra);
     if (!response?.ok) throw new Error(response?.error || '操作失败');
-    showNotice(type === 'LOCK' ? '已锁定' : '操作完成');
+    showNotice(response.result?.unchanged?'已检查，无需同步':'同步成功 · '+new Date().toLocaleTimeString());
     await refresh();
   } catch (error) {
     showNotice(error.message, true);
     await refresh().catch(() => undefined);
   } finally {
-    button.disabled = false;
+    button.disabled = false;button.textContent=original;
   }
 }
 

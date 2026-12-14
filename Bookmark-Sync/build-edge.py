@@ -45,6 +45,25 @@ def build(output: Path) -> tuple[Path, str]:
         manager = stage / 'manager/unified.js'
         manager.parent.mkdir(parents=True, exist_ok=True)
         manager.write_bytes(script)
+
+        # Generate consistent raster icons from the geometric brand mark (stdlib only).
+        import struct, zlib
+        def icon_png(n):
+            def inside(x,y):
+                x,y=x*128/n,y*128/n
+                dx=max(28-x,0,x-100);dy=max(28-y,0,y-100)
+                if dx*dx+dy*dy>28*28:return (0,0,0,0)
+                blue=(52,103,236,255);white=(255,255,255,255)
+                if not (38<=x<=90 and 26<=y<=82+abs(x-64)*16/26):return blue
+                def near(ax,ay,bx,by):
+                    vx,vy=bx-ax,by-ay;t=max(0,min(1,((x-ax)*vx+(y-ay)*vy)/(vx*vx+vy*vy)))
+                    return (x-ax-t*vx)**2+(y-ay-t*vy)**2<=9
+                return blue if any(near(*v) for v in [(49,51,78,51),(78,51,71,44),(79,69,50,69),(50,69,57,76)]) else white
+            raw=b''.join(b'\\x00'+b''.join(bytes(inside(x+.5,y+.5)) for x in range(n)) for y in range(n))
+            def chunk(k,v):return struct.pack('>I',len(v))+k+v+struct.pack('>I',zlib.crc32(k+v)&0xffffffff)
+            return b'\\x89PNG\\r\\n\\x1a\\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',n,n,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
+        icons=stage/'icons';icons.mkdir(exist_ok=True)
+        for n in (16,32,48,128):(icons/f'icon-{n}.png').write_bytes(icon_png(n))
         mf = stage / 'manifest.json'
         manifest = json.loads(mf.read_text(encoding='utf-8'))
         manifest.update(name='Bookmark Sync', version=version)

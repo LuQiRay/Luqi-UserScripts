@@ -108,9 +108,10 @@ export async function syncNow() {
     await setStatus({ state: 'locked', message: '请在插件设置中记住同步密码' }, true);
     throw new Error('请在插件设置中记住同步密码');
   }
-  const client=createClient(config);await client.verifyPrivateRepository();const meta=await client.stat();const before=await fingerprint();const stamp=(await chromeApi.storage.local.get(STAMP_KEY))[STAMP_KEY];const same=stamp?.identity===identity(config);if(same&&stamp.sha&&!meta)throw new Error('云端文件消失，停止同步');if(same&&stamp.sha===meta?.sha&&stamp.local===before){await clearPending();return {ok:true,unchanged:true};}
-  await setStatus({ state: 'syncing', message: '正在合并多端书签、处理删除标记和版本冲突…', startedAt: new Date().toISOString() }, true);
+  await setStatus({state:'syncing',message:'正在检查百度网盘账号和文件版本…',startedAt:new Date().toISOString()},true);
   try {
+  const client=createClient(config);await client.verifyPrivateRepository();const meta=await client.stat();const before=await fingerprint();const stamp=(await chromeApi.storage.local.get(STAMP_KEY))[STAMP_KEY];const same=stamp?.identity===identity(config);if(same&&stamp.sha&&!meta)throw new Error('云端文件消失，停止同步');if(same&&stamp.sha===meta?.sha&&stamp.local===before){await setStatus({state:'success',message:'已检查，本地与云端无变化',completedAt:new Date().toISOString()},false);return {ok:true,unchanged:true};}
+  await setStatus({ state: 'syncing', message: '正在合并多端书签、处理删除标记和版本冲突…', startedAt: new Date().toISOString() }, true);
     const edgeTree = await chromeApi.bookmarks.getTree();
     const snapshot = createSnapshot(edgeTree);
     const actorId = await getActorId();
