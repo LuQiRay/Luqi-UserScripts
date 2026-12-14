@@ -59,11 +59,25 @@ def build(output: Path) -> tuple[Path, str]:
                     vx,vy=bx-ax,by-ay;t=max(0,min(1,((x-ax)*vx+(y-ay)*vy)/(vx*vx+vy*vy)))
                     return (x-ax-t*vx)**2+(y-ay-t*vy)**2<=9
                 return blue if any(near(*v) for v in [(49,51,78,51),(78,51,71,44),(79,69,50,69),(50,69,57,76)]) else white
-            raw=b''.join(b'\\x00'+b''.join(bytes(inside(x+.5,y+.5)) for x in range(n)) for y in range(n))
+            raw=b''.join(b'\x00'+b''.join(bytes(inside(x+.5,y+.5)) for x in range(n)) for y in range(n))
             def chunk(k,v):return struct.pack('>I',len(v))+k+v+struct.pack('>I',zlib.crc32(k+v)&0xffffffff)
-            return b'\\x89PNG\\r\\n\\x1a\\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',n,n,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
+            return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',n,n,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
         icons=stage/'icons';icons.mkdir(exist_ok=True)
-        for n in (16,32,48,128):(icons/f'icon-{n}.png').write_bytes(icon_png(n))
+        for n in (16,32,48,128):
+            png=icon_png(n)
+            assert png[:8]==bytes([137,80,78,71,13,10,26,10]), 'Invalid PNG signature'
+            pos=8; data=[]; ended=False
+            while pos<len(png):
+                size=struct.unpack_from('>I',png,pos)[0]
+                kind=png[pos+4:pos+8]; payload=png[pos+8:pos+8+size]
+                assert zlib.crc32(kind+payload)&0xffffffff==struct.unpack_from('>I',png,pos+8+size)[0], 'Invalid PNG CRC'
+                if kind==b'IHDR':assert struct.unpack('>IIBBBBB',payload)==(n,n,8,6,0,0,0)
+                if kind==b'IDAT':data.append(payload)
+                pos+=12+size
+                if kind==b'IEND':ended=True;break
+            pixels=zlib.decompress(b''.join(data))
+            assert ended and pos==len(png) and len(pixels)==n*(1+4*n) and all(pixels[i]==0 for i in range(0,len(pixels),1+4*n)), 'Invalid PNG image data'
+            (icons/f'icon-{n}.png').write_bytes(png)
         mf = stage / 'manifest.json'
         manifest = json.loads(mf.read_text(encoding='utf-8'))
         manifest.update(name='Bookmark Sync', version=version)
