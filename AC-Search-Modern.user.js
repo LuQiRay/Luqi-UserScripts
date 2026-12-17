@@ -1,16 +1,16 @@
 // ==UserScript==
 // @name  搜索净化
 // @description  搜索结果美化、广告过滤、百家号屏蔽、域名屏蔽、链接直达；桌面多列布局、手机自适应单列，内置设置面板与搜索引擎快捷切换，支持百度百科词条页净化。
-// @icon       https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/search-clean.png
+// @icon       https://raw.githubusercontent.com/LuQiRay/UserScripts/main/search-clean.png
 // @author     AC
 // @license    GPL-3.0-only
 // @create     2015-11-25
 // @run-at     document-end
-// @version  2.6.0
-// @homepageURL https://github.com/LuQiRay/Luqi-UserScripts
-// @supportURL  https://github.com/LuQiRay/Luqi-UserScripts/issues
-// @downloadURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
-// @updateURL  https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js
+// @version  2.6.1
+// @homepageURL https://github.com/LuQiRay/UserScripts
+// @supportURL  https://github.com/LuQiRay/UserScripts/issues
+// @downloadURL  https://raw.githubusercontent.com/LuQiRay/UserScripts/main/AC-Search-Modern.user.js
+// @updateURL  https://raw.githubusercontent.com/LuQiRay/UserScripts/main/AC-Search-Modern.user.js
 // @connect    baidu.com
 // @connect    google.com
 // @connect    google.com.hk
@@ -387,6 +387,7 @@
 // @grant    GM_addValueChangeListener
 // @grant    unsafeWindow
 // @namespace https://github.com/LuQiRay/Luqi-UserScripts
+// @notes      2.6.1: 搜索切换栏 29 个服务图标全部内嵌 SVG，取消外部 favicon 请求和懒加载。
 // @notes      2.5.10: 修复 V2.5.9 图标初始化顺序错误导致悬浮侧边栏整体无法加载的问题。
 // @notes      2.5.9: 搜索、AI、论坛及内容服务入口补充品牌图标；分类与快捷工具增加直观操作图标，并保留图标加载失败时的文字标识。
 // @notes      2.5.8: Brave、Yahoo 接入结果净化与悬浮切换；修复 DuckDuckGo 桌面居中；扩展 AI 入口并区分中国/海外。
@@ -516,6 +517,7 @@
   }
   // V2.4: local release notes. No startup requests or update popups.
   const AC_RELEASES = [
+  ["2.6.1", "切换栏全量内嵌 SVG 图标", ["29 个服务入口全部使用本地 SVG（含部分简化文字标识），不再请求第三方 favicon，不等待图片网络加载。", "保留现有分类、快捷工具、深色模式及净化规则。"]],
   ["2.6.0", "版本升级", ["版本号升级至 2.6.0；本次仅更新版本标识，现有功能、净化规则与配置保持不变。"]],
   ["2.5.10", "修复侧边栏初始化故障", ["修复快捷工具图标初始化时引用尚未声明的 tools 变量，导致 bindSearchSwitcher 中断、侧边栏整体不显示的问题。", "调整初始化顺序：先获取快捷工具容器，再统一注入操作图标；保留 V2.5.9 的品牌图标和工具图标。"]],
   ["2.5.9", "服务入口与快捷操作图标", ["搜索引擎、论坛、内容平台和 AI 服务入口改为显示品牌 favicon；图标加载失败时自动回退到彩色文字标识。", "分类导航和二维码、刷新、复制、截图、图片提取、自动滚动等操作增加统一线框图标。"]],
@@ -640,7 +642,7 @@
   ]
 ];
   const AC_VERSION = AC_RELEASES[0][0];
-  const AC_UPDATE_URL = 'https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js';
+  const AC_UPDATE_URL = 'https://raw.githubusercontent.com/LuQiRay/UserScripts/main/AC-Search-Modern.user.js';
   function acCompareVersions(a,b) {
     const x=a.split('.').map(Number), y=b.split('.').map(Number);
     for(let i=0;i<Math.max(x.length,y.length);i++){
@@ -2083,18 +2085,18 @@ button.ac-modern-reveal[hidden]{display:none!important;}
               <div class="about-head"><strong>搜索净化 · Search Clean</strong><span id="aboutVersion"></span><small>原作者 AC · 维护者 LuQiRay（陆柒） · GPL-3.0-only</small></div>
               <div class="group about-links">
                 <div class="setting"><span><strong>手动检查更新</strong><small>仅点击时连接 GitHub，不自动安装</small></span><button class="secondary" id="checkRelease" type="button">检查更新</button></div>
-                <div class="update-result"><p id="releaseStatus" role="status" aria-live="polite">尚未检查更新</p><a id="releaseInstall" hidden href="https://raw.githubusercontent.com/LuQiRay/Luqi-UserScripts/main/AC-Search-Modern.user.js" target="_blank" rel="noopener noreferrer">打开新版安装地址 ↗</a></div>
-                <a class="setting" href="https://github.com/LuQiRay/Luqi-UserScripts" target="_blank" rel="noopener noreferrer">GitHub 项目主页 <span>↗</span></a>
-                <a class="setting" href="https://github.com/LuQiRay/Luqi-UserScripts/releases" target="_blank" rel="noopener noreferrer">发行版本 Releases <span>↗</span></a>
-                <a class="setting" href="https://github.com/LuQiRay/Luqi-UserScripts/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">在线更新日志 <span>↗</span></a>
-                <a class="setting" href="https://github.com/LuQiRay/Luqi-UserScripts/issues" target="_blank" rel="noopener noreferrer">问题反馈 <span>↗</span></a>
-                <a class="setting" href="https://github.com/LuQiRay/Luqi-UserScripts/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">开源许可证 <span>↗</span></a>
+                <div class="update-result"><p id="releaseStatus" role="status" aria-live="polite">尚未检查更新</p><a id="releaseInstall" hidden href="https://raw.githubusercontent.com/LuQiRay/UserScripts/main/AC-Search-Modern.user.js" target="_blank" rel="noopener noreferrer">打开新版安装地址 ↗</a></div>
+                <a class="setting" href="https://github.com/LuQiRay/UserScripts" target="_blank" rel="noopener noreferrer">GitHub 项目主页 <span>↗</span></a>
+                <a class="setting" href="https://github.com/LuQiRay/UserScripts/releases" target="_blank" rel="noopener noreferrer">发行版本 Releases <span>↗</span></a>
+                <a class="setting" href="https://github.com/LuQiRay/UserScripts/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">在线更新日志 <span>↗</span></a>
+                <a class="setting" href="https://github.com/LuQiRay/UserScripts/issues" target="_blank" rel="noopener noreferrer">问题反馈 <span>↗</span></a>
+                <a class="setting" href="https://github.com/LuQiRay/UserScripts/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">开源许可证 <span>↗</span></a>
               </div>
               <h3 class="status-label" style="margin-top:18px">历史更新日志 · 本地内置</h3><div id="releaseHistory" class="group"></div>
               <p class="note">改版版本记录（非 AC 原版版本号）。不自动显示更新提示；更新由脚本管理器或用户确认。</p>
             </section>
           </div>
-          <div class="foot"><p class="error" role="alert"></p><div class="links"><a href="https://github.com/LuQiRay/Luqi-UserScripts" target="_blank" rel="noopener noreferrer">项目主页 ↗</a><a id="advanced" target="_blank" rel="noopener noreferrer">原版高级设置 ↗</a></div><button class="save" type="button">保存并刷新</button></div>
+          <div class="foot"><p class="error" role="alert"></p><div class="links"><a href="https://github.com/LuQiRay/UserScripts" target="_blank" rel="noopener noreferrer">项目主页 ↗</a><a id="advanced" target="_blank" rel="noopener noreferrer">原版高级设置 ↗</a></div><button class="save" type="button">保存并刷新</button></div>
         </dialog>`;
       const $ = selector => shadow.querySelector(selector);
       const dialog = $('dialog');
@@ -5669,36 +5671,77 @@ module.exports = QRCode;
     if (!document.body || document.getElementById('ac-search-switcher')) return;
     const groups = ["综合搜索", "论坛社区", "内容搜索", "AI 搜索", "快捷工具"];
     const engines = [
-      {"group":0,"id":"google","label":"Google","mark":"G","color":"#4285f4","iconDomain":"google.com","url":"https://www.google.com/search","param":"q"},
-      {"group":0,"id":"bing","label":"必应","mark":"b","color":"#087e8b","iconDomain":"bing.com","url":"https://www.bing.com/search","param":"q"},
-      {"group":0,"id":"baidu","label":"百度","mark":"百","color":"#315efb","iconDomain":"baidu.com","url":"https://www.baidu.com/s","param":"wd"},
-      {"group":0,"id":"duck","label":"DuckDuckGo","mark":"D","color":"#c84927","iconDomain":"duckduckgo.com","url":"https://duckduckgo.com/","param":"q"},
-      {"group":0,"id":"yandex","label":"Yandex","mark":"Y","color":"#d62d20","iconDomain":"yandex.com","url":"https://yandex.com/search/","param":"text"},
-      {"group":0,"id":"brave","label":"Brave","mark":"B","color":"#e75b26","iconDomain":"search.brave.com","url":"https://search.brave.com/search","param":"q"},
-      {"group":0,"id":"yahoo","label":"Yahoo","mark":"Y!","color":"#6001d2","iconDomain":"yahoo.com","url":"https://search.yahoo.com/search","param":"p"},
-      {"group":1,"id":"zhihu","label":"知乎","mark":"知","color":"#056de8","iconDomain":"zhihu.com","url":"https://www.zhihu.com/search?type=content","param":"q"},
-      {"group":1,"id":"tieba","label":"贴吧","mark":"贴","color":"#315efb","iconDomain":"tieba.baidu.com","url":"https://tieba.baidu.com/f/search/res?ie=utf-8","param":"qw"},
-      {"group":1,"id":"reddit","label":"Reddit","mark":"R","color":"#e34512","iconDomain":"reddit.com","url":"https://www.reddit.com/search/","param":"q"},
-      {"group":1,"id":"v2ex","label":"V2EX","mark":"V2","color":"#475569","iconDomain":"v2ex.com","url":"https://www.google.com/search","param":"q","prefix":"site:v2ex.com/t/ "},
-      {"group":1,"id":"52pojie","label":"吾爱破解","mark":"52","color":"#2166a6","iconDomain":"52pojie.cn","url":"https://www.google.com/search","param":"q","prefix":"site:52pojie.cn "},
-      {"group":1,"id":"enshan","label":"恩山论坛","mark":"恩","color":"#267349","iconDomain":"right.com.cn","url":"https://www.google.com/search","param":"q","prefix":"site:right.com.cn/forum/ "},
-      {"group":1,"id":"linuxdo","label":"LINUX DO","mark":"LD","color":"#344155","iconDomain":"linux.do","url":"https://linux.do/search","param":"q"},
-      {"group":1,"id":"github","label":"GitHub","mark":"GH","color":"#24292f","iconDomain":"github.com","url":"https://github.com/search?type=repositories","param":"q"},
-      {"group":2,"id":"xhs","label":"小红书","mark":"红","color":"#e32645","iconDomain":"xiaohongshu.com","url":"https://www.xiaohongshu.com/search_result?source=web_search_source_normal","param":"keyword"},
-      {"group":2,"id":"bili","label":"哔哩哔哩","mark":"B站","color":"#1686b5","iconDomain":"bilibili.com","url":"https://search.bilibili.com/all","param":"keyword"},
-      {"group":2,"id":"youtube","label":"YouTube","mark":"YT","color":"#cc0000","iconDomain":"youtube.com","url":"https://www.youtube.com/results","param":"search_query"},
-      {"group":2,"id":"x","label":"X","mark":"X","color":"#171717","iconDomain":"x.com","url":"https://x.com/search?src=typed_query","param":"q"},
-      {"group":3,"id":"doubao","label":"豆包","mark":"豆","color":"#4568e8","iconDomain":"doubao.com","url":"https://www.doubao.com/chat/","param":"q","section":"中国 AI"},
-      {"group":3,"id":"qianwen","label":"千问","mark":"千","color":"#6954d9","iconDomain":"qianwen.com","url":"https://www.qianwen.com/","param":"q"},
-      {"group":3,"id":"deepseek","label":"DeepSeek","mark":"DS","color":"#4d6bfe","iconDomain":"deepseek.com","url":"https://chat.deepseek.com/","param":"q"},
-      {"group":3,"id":"kimi","label":"Kimi","mark":"K","color":"#1677ff","iconDomain":"kimi.com","url":"https://www.kimi.com/","param":"q"},
-      {"group":3,"id":"glm","label":"GLM","mark":"GLM","color":"#3867d6","iconDomain":"chatglm.cn","url":"https://chatglm.cn/","param":"q"},
-      {"group":3,"id":"hunyuan","label":"混元","mark":"混","color":"#2468d8","iconDomain":"hunyuan.tencent.com","url":"https://hunyuan.tencent.com/","param":"q"},
-      {"group":3,"id":"chatgpt","label":"ChatGPT","mark":"AI","color":"#16806d","iconDomain":"chatgpt.com","url":"https://chatgpt.com/?hints=search","param":"q","section":"海外 AI","dividerBefore":true},
-      {"group":3,"id":"gemini","label":"Gemini","mark":"G","color":"#4285f4","iconDomain":"gemini.google.com","url":"https://gemini.google.com/app","param":"q"},
-      {"group":3,"id":"muse","label":"Muse","mark":"M","color":"#5b5bd6","iconDomain":"muse.ai","url":"https://muse.ai/","param":"q"},
-      {"group":3,"id":"claude","label":"Claude","mark":"C","color":"#bd7955","iconDomain":"claude.ai","url":"https://claude.ai/new","param":"q"}
+      {"group":0,"id":"google","label":"Google","mark":"G","color":"#4285f4","url":"https://www.google.com/search","param":"q"},
+      {"group":0,"id":"bing","label":"必应","mark":"b","color":"#087e8b","url":"https://www.bing.com/search","param":"q"},
+      {"group":0,"id":"baidu","label":"百度","mark":"百","color":"#315efb","url":"https://www.baidu.com/s","param":"wd"},
+      {"group":0,"id":"duck","label":"DuckDuckGo","mark":"D","color":"#c84927","url":"https://duckduckgo.com/","param":"q"},
+      {"group":0,"id":"yandex","label":"Yandex","mark":"Y","color":"#d62d20","url":"https://yandex.com/search/","param":"text"},
+      {"group":0,"id":"brave","label":"Brave","mark":"B","color":"#e75b26","url":"https://search.brave.com/search","param":"q"},
+      {"group":0,"id":"yahoo","label":"Yahoo","mark":"Y!","color":"#6001d2","url":"https://search.yahoo.com/search","param":"p"},
+      {"group":1,"id":"zhihu","label":"知乎","mark":"知","color":"#056de8","url":"https://www.zhihu.com/search?type=content","param":"q"},
+      {"group":1,"id":"tieba","label":"贴吧","mark":"贴","color":"#315efb","url":"https://tieba.baidu.com/f/search/res?ie=utf-8","param":"qw"},
+      {"group":1,"id":"reddit","label":"Reddit","mark":"R","color":"#e34512","url":"https://www.reddit.com/search/","param":"q"},
+      {"group":1,"id":"v2ex","label":"V2EX","mark":"V2","color":"#475569","url":"https://www.google.com/search","param":"q","prefix":"site:v2ex.com/t/ "},
+      {"group":1,"id":"52pojie","label":"吾爱破解","mark":"52","color":"#2166a6","url":"https://www.google.com/search","param":"q","prefix":"site:52pojie.cn "},
+      {"group":1,"id":"enshan","label":"恩山论坛","mark":"恩","color":"#267349","url":"https://www.google.com/search","param":"q","prefix":"site:right.com.cn/forum/ "},
+      {"group":1,"id":"linuxdo","label":"LINUX DO","mark":"LD","color":"#344155","url":"https://linux.do/search","param":"q"},
+      {"group":1,"id":"github","label":"GitHub","mark":"GH","color":"#24292f","url":"https://github.com/search?type=repositories","param":"q"},
+      {"group":2,"id":"xhs","label":"小红书","mark":"红","color":"#e32645","url":"https://www.xiaohongshu.com/search_result?source=web_search_source_normal","param":"keyword"},
+      {"group":2,"id":"bili","label":"哔哩哔哩","mark":"B站","color":"#1686b5","url":"https://search.bilibili.com/all","param":"keyword"},
+      {"group":2,"id":"youtube","label":"YouTube","mark":"YT","color":"#cc0000","url":"https://www.youtube.com/results","param":"search_query"},
+      {"group":2,"id":"x","label":"X","mark":"X","color":"#171717","url":"https://x.com/search?src=typed_query","param":"q"},
+      {"group":3,"id":"doubao","label":"豆包","mark":"豆","color":"#4568e8","url":"https://www.doubao.com/chat/","param":"q","section":"中国 AI"},
+      {"group":3,"id":"qianwen","label":"千问","mark":"千","color":"#6954d9","url":"https://www.qianwen.com/","param":"q"},
+      {"group":3,"id":"deepseek","label":"DeepSeek","mark":"DS","color":"#4d6bfe","url":"https://chat.deepseek.com/","param":"q"},
+      {"group":3,"id":"kimi","label":"Kimi","mark":"K","color":"#1677ff","url":"https://www.kimi.com/","param":"q"},
+      {"group":3,"id":"glm","label":"GLM","mark":"GLM","color":"#3867d6","url":"https://chatglm.cn/","param":"q"},
+      {"group":3,"id":"hunyuan","label":"混元","mark":"混","color":"#2468d8","url":"https://hunyuan.tencent.com/","param":"q"},
+      {"group":3,"id":"chatgpt","label":"ChatGPT","mark":"AI","color":"#16806d","url":"https://chatgpt.com/?hints=search","param":"q","section":"海外 AI","dividerBefore":true},
+      {"group":3,"id":"gemini","label":"Gemini","mark":"G","color":"#4285f4","url":"https://gemini.google.com/app","param":"q"},
+      {"group":3,"id":"muse","label":"Muse","mark":"M","color":"#5b5bd6","url":"https://muse.ai/","param":"q"},
+      {"group":3,"id":"claude","label":"Claude","mark":"C","color":"#bd7955","url":"https://claude.ai/new","param":"q"}
     ];
+    // Static, self-contained service artwork. No remote favicon or image resource.
+    const serviceIconSVG = {
+      "google": '<path fill="#4285F4" d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h6a5.2 5.2 0 0 1-2.2 3.3v2.7h3.6c2.1-2 3.2-4.7 3.2-8z"/><path fill="#34A853" d="M12 23c3 0 5.6-1 7.4-2.8l-3.6-2.7c-1 .7-2.3 1.1-3.8 1.1-2.9 0-5.3-2-6.2-4.5H2.1v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2.1a11 11 0 0 0 0 9.8z"/><path fill="#EA4335" d="M12 5.4c1.7 0 3.1.6 4.3 1.7l3.2-3.2A10.7 10.7 0 0 0 12 1a11 11 0 0 0-9.9 6.1l3.7 2.8A6.5 6.5 0 0 1 12 5.4z"/>',
+      "bing": '<path fill="#008373" d="M5 1 10 3v13l6-3-3-2-2-5 9 4v7L10 23l-5-3z"/><path fill="#00B7A8" d="M10 16l6-3 4-3v7l-10 6z"/>',
+      "baidu": '<g fill="#315efb"><ellipse cx="5" cy="8" rx="3" ry="4"/><ellipse cx="10" cy="5" rx="2.6" ry="4"/><ellipse cx="16" cy="5.5" rx="2.6" ry="4"/><ellipse cx="20" cy="10" rx="2.8" ry="3.7"/><path d="M6 14c2-2 3-4 6-4s4 2 6 4c5 5 0 9-4 7-1-.5-3-.5-4 0-5 2-9-3-4-7z"/></g><text x="12" y="17.5" font-size="6.6" text-anchor="middle" fill="#fff" font-weight="bold">du</text>',
+      "duck": '<circle cx="12" cy="12" r="11" fill="#DE5833"/><path fill="#fff" d="M9 22c-1-5-3-8-3-12a6.7 6.7 0 0 1 13-2l-2 3-4 2 3 9z"/><circle cx="14" cy="8" r="1.2" fill="#222"/><path fill="#f6b544" d="M14 10c4-2 6-1 8 1-1 3-5 3-8 2z"/><path fill="#65b94e" d="m7 18 5 2-5 2zm10 0-5 2 5 2z"/>',
+      "yandex": '<circle cx="12" cy="12" r="11" fill="#FC3F1D"/><path d="M16 5h-3.4C9 5 7 7 7 10c0 2 1.1 3.4 3.2 4.5L6.5 19h3.3l4.3-6.1h-1.5c-2 0-3-1.1-3-2.9s1.1-2.8 3.1-2.8h.8V19H16z" fill="#fff"/>',
+      "brave": '<path fill="#FB542B" d="m3 3 5 1 4-2 4 2 5-1 2 6-3 9-8 5-8-5-3-9z"/><path fill="#fff" d="m6 8 3-2h6l3 2 1 4-3 3-1 4-3 2-3-2-1-4-3-3z"/><path fill="#FB542B" d="m7 10 3 1-1 2-2-1zm10 0-3 1 1 2 2-1zm-5 4 3 2-3 3-3-3z"/>',
+      "yahoo": '<rect x="1" y="1" width="22" height="22" rx="5" fill="#6001d2"/><text x="12" y="12" dy=".35em" fill="#fff" font-family="Arial, sans-serif" font-size="15" font-weight="700" text-anchor="middle">Y!</text>',
+      "zhihu": '<rect x="1" y="1" width="22" height="22" rx="5" fill="#056de8"/><text x="12" y="12" dy=".35em" fill="#fff" font-family="Arial, sans-serif" font-size="17" font-weight="700" text-anchor="middle">知</text>',
+      "tieba": '<rect x="1" y="1" width="22" height="22" rx="5" fill="#315efb"/><text x="12" y="12" dy=".35em" fill="#fff" font-family="Arial, sans-serif" font-size="17" font-weight="700" text-anchor="middle">贴</text>',
+      "reddit": '<circle cx="12" cy="12" r="11" fill="#FF4500"/><path d="m12 8 1.5-4.7 4.2 1" fill="none" stroke="#fff" stroke-width="1.4"/><circle cx="19" cy="4.6" r="1.7" fill="#fff"/><circle cx="4.5" cy="11.5" r="2" fill="#fff"/><circle cx="19.5" cy="11.5" r="2" fill="#fff"/><ellipse cx="12" cy="13.2" rx="7.5" ry="5.3" fill="#fff"/><g fill="#FF4500"><circle cx="9" cy="12.6" r="1.3"/><circle cx="15" cy="12.6" r="1.3"/></g><path d="M9 15.5q3 2.2 6 0" fill="none" stroke="#FF4500" stroke-width="1.2" stroke-linecap="round"/>',
+      "v2ex": '<rect x="1" y="1" width="22" height="22" rx="5" fill="#475569"/><text x="12" y="12" dy=".35em" fill="#fff" font-family="Arial, sans-serif" font-size="12" font-weight="700" text-anchor="middle">V2</text>',
+      "52pojie": '<rect x="1" y="1" width="22" height="22" rx="5" fill="#2166a6"/><text x="12" y="12" dy=".35em" fill="#fff" font-family="Arial, sans-serif" font-size="14" font-weight="700" text-anchor="middle">52</text>',
+      "enshan": '<rect x="1" y="1" width="22" height="22" rx="5" fill="#267349"/><text x="12" y="12" dy=".35em" fill="#fff" font-family="Arial, sans-serif" font-size="17" font-weight="700" text-anchor="middle">恩</text>',
+      "linuxdo": '<circle cx="12" cy="12" r="11" fill="#f2c54b"/><path d="M2 12h20v4H3z" fill="#f5f5f5"/><path d="M3 16h18a11 11 0 0 1-18 0z" fill="#222"/>',
+      "github": '<circle cx="12" cy="12" r="11" fill="#24292f"/><path fill="#fff" d="M12 4a7 7 0 0 0-2.2 13.6c.3.1.5-.1.5-.4v-1.4c-2 .4-2.5-.8-2.7-1.3-.1-.4-.6-1.1-1-1.3-.3-.2-.7-.5 0-.5.7 0 1.2.7 1.4 1 .8 1.3 2 1 2.4.8.1-.5.3-.9.6-1.1-1.6-.2-3.4-.8-3.4-3.5 0-.8.3-1.5.8-2-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.7 7.7 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.5 1.1.2 1.9.1 2.1.5.5.8 1.2.8 2 0 2.7-1.8 3.3-3.4 3.5.3.2.6.7.6 1.4v2.4c0 .3.2.5.5.4A7 7 0 0 0 12 4z"/>',
+      "xhs": '<rect x="1" y="1" width="22" height="22" rx="5" fill="#ff2442"/><text x="12" y="12" dy=".35em" fill="#fff" font-family="Arial, sans-serif" font-size="7.5" font-weight="700" text-anchor="middle">小红书</text>',
+      "bili": '<rect x="2" y="6" width="20" height="16" rx="5" fill="#00a1d6"/><path d="m8 2 4 4 4-4" fill="none" stroke="#00a1d6" stroke-width="2" stroke-linecap="round"/><path d="m6.5 13 3-1m5 0 3 1m-7 4 1.5 1 1.5-1" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>',
+      "youtube": '<rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path fill="#fff" d="m10 8 7 4-7 4z"/>',
+      "x": '<rect x="1" y="1" width="22" height="22" rx="5" fill="#111"/><path fill="#fff" d="M5 5h4.2l3.7 5 4.3-5h2l-5.4 6.3 5.7 7.7h-4.2l-4-5.4-4.6 5.4h-2l5.7-6.7L5 5zm3 1.5 8.1 11h1L9 6.5z"/>',
+      "doubao": '<rect x="1" y="1" width="22" height="22" rx="6" fill="#e8edff"/><path d="M4 10a8 8 0 0 1 16 0v4a8 8 0 0 1-16 0z" fill="#26202b"/><ellipse cx="12" cy="13" rx="6.4" ry="6" fill="#ffe1c4"/><path d="M6 8q5 2 6-2 1 4 6 2v3H6z" fill="#26202b"/><circle cx="9.5" cy="13" r="1" fill="#39272a"/><circle cx="14.5" cy="13" r="1" fill="#39272a"/><path d="M10 16q2 2 4 0" fill="none" stroke="#c16c64" stroke-width="1.2"/>',
+      "qianwen": '<rect x="1" y="1" width="22" height="22" rx="6" fill="#6655E9"/><path d="M12 3.5 20 8l-1.8 9.2L12 21 4 16l1.8-9.2zM12 7l-5 3v5l5 3 5-3v-5z" fill="#fff" fill-rule="evenodd"/><path d="m12 7 5 3-5 3-5-3zm0 6v5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>',
+      "deepseek": '<path fill="#4d6bfe" d="M2 8c5 1 6 5 11 4 3-.5 4-4 5-7 1 2 3 3 5 3-1 3-3 4-5 4-1 6-5 9-10 8-4-1-6-5-6-12z"/><path d="M3 12c4 5 9 5 13 1" fill="none" stroke="#fff" stroke-width="1.1"/><circle cx="7.5" cy="12" r="1" fill="#fff"/>',
+      "kimi": '<rect x="1" y="1" width="22" height="22" rx="6" fill="#171b27"/><path fill="#fff" d="M6 5h3v7l6-7h4l-6.4 7 6.6 7h-4L9 12v7H6z"/><path fill="#57a3ff" d="m15 5 4 0-3 3z"/>',
+      "glm": '<rect x="1" y="1" width="22" height="22" rx="5" fill="#3867d6"/><text x="12" y="12" dy=".35em" fill="#fff" font-family="Arial, sans-serif" font-size="9" font-weight="700" text-anchor="middle">GLM</text>',
+      "hunyuan": '<rect x="1" y="1" width="22" height="22" rx="6" fill="#2468d8"/><path d="M12 18C7 22 2 13 6 8c2-3 5-1 6 1 1-2 5-4 7-1 4 5-1 14-7 10zm0-9c-5 8-5 10 0 9 5 1 5-1 0-9z" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>',
+      "chatgpt": '<rect x="1" y="1" width="22" height="22" rx="6" fill="#16806d"/><g fill="none" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"><path transform="rotate(0 12 12)" d="M12 5.6c3-1.8 6.5.5 6.5 3.8v4.1L12 17.2l-3.3-1.9v-4l6.5-3.7"/><path transform="rotate(60 12 12)" d="M12 5.6c3-1.8 6.5.5 6.5 3.8v4.1L12 17.2l-3.3-1.9v-4l6.5-3.7"/><path transform="rotate(120 12 12)" d="M12 5.6c3-1.8 6.5.5 6.5 3.8v4.1L12 17.2l-3.3-1.9v-4l6.5-3.7"/><path transform="rotate(180 12 12)" d="M12 5.6c3-1.8 6.5.5 6.5 3.8v4.1L12 17.2l-3.3-1.9v-4l6.5-3.7"/><path transform="rotate(240 12 12)" d="M12 5.6c3-1.8 6.5.5 6.5 3.8v4.1L12 17.2l-3.3-1.9v-4l6.5-3.7"/><path transform="rotate(300 12 12)" d="M12 5.6c3-1.8 6.5.5 6.5 3.8v4.1L12 17.2l-3.3-1.9v-4l6.5-3.7"/></g>',
+      "gemini": '<path fill="#4285f4" d="M12 1c1.5 6.3 4.7 9.5 11 11-6.3 1.5-9.5 4.7-11 11C10.5 16.7 7.3 13.5 1 12 7.3 10.5 10.5 7.3 12 1z"/><path fill="#8e68df" d="M12 1c1 5 3 8 7 10-4 1-6 2-7 4-1-5-4-7-7-8 3-2 5-3 7-6z"/>',
+      "muse": '<rect x="1" y="1" width="22" height="22" rx="5" fill="#5b5bd6"/><text x="12" y="12" dy=".35em" fill="#fff" font-family="Arial, sans-serif" font-size="15" font-weight="700" text-anchor="middle">M</text>',
+      "claude": '<rect x="1" y="1" width="22" height="22" rx="6" fill="#D97757"/><g stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path transform="rotate(0 12 12)" d="M12 5v4.4"/><path transform="rotate(30 12 12)" d="M12 5v4.4"/><path transform="rotate(60 12 12)" d="M12 5v4.4"/><path transform="rotate(90 12 12)" d="M12 5v4.4"/><path transform="rotate(120 12 12)" d="M12 5v4.4"/><path transform="rotate(150 12 12)" d="M12 5v4.4"/><path transform="rotate(180 12 12)" d="M12 5v4.4"/><path transform="rotate(210 12 12)" d="M12 5v4.4"/><path transform="rotate(240 12 12)" d="M12 5v4.4"/><path transform="rotate(270 12 12)" d="M12 5v4.4"/><path transform="rotate(300 12 12)" d="M12 5v4.4"/><path transform="rotate(330 12 12)" d="M12 5v4.4"/></g><circle cx="12" cy="12" r="3.7" fill="#fff"/>',
+    };
+    function makeServiceIcon(engine){
+      const wrap=document.createElement('span');wrap.className='service-icon-wrap';wrap.setAttribute('aria-hidden','true');
+      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('class','service-icon');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('focusable','false');
+      const artwork=serviceIconSVG[engine.id];
+      if(artwork){svg.innerHTML=artwork;wrap.append(svg);}else{
+        const mark=document.createElement('span');mark.className='mark';mark.textContent=engine.mark;mark.style.backgroundColor=engine.color;if(engine.mark.length>1)mark.dataset.small='';wrap.append(mark);
+      }
+      return wrap;
+    }
     const actionIconPaths = {
       search:'<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/>',
       forum:'<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-5.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 10h8M8 14h5"/>',
@@ -5731,7 +5774,7 @@ module.exports = QRCode;
       .panel{width:180px;max-width:calc(100vw - 24px);max-height:calc(100vh - 30px);overflow:auto;overscroll-behavior:contain;background:var(--bg);border:1px solid var(--line);border-radius:15px;padding:7px;box-shadow:0 5px 22px #0f172a18}
       [hidden]{display:none!important}.head{display:flex;align-items:center;gap:6px;justify-content:space-between;padding:3px 4px 7px}.head strong{font-size:12px;color:var(--muted);font-weight:600}.close{background:none;border:0;color:var(--muted);font-size:22px;width:30px;height:30px;border-radius:8px;line-height:1;padding:0}.close:hover{background:var(--hover)}
       .query{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 5px 8px;border-bottom:1px solid var(--line);margin:0 0 4px}
-      .categories{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:5px 0 8px}.category{display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--line);background:var(--bg);border-radius:7px;min-height:34px;padding:5px 2px;color:var(--muted);font-size:11px}.category[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--hover);font-weight:700}.category:hover{background:var(--hover)}nav{display:grid;gap:3px}.hint{font-size:10px;color:var(--muted);padding:6px 4px 2px;line-height:1.5;margin:0}.label{overflow:hidden;text-overflow:ellipsis}.ui-icon{display:inline-grid;place-items:center;width:17px;height:17px;flex:0 0 17px;color:var(--muted)}.ui-icon svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.category .ui-icon{width:15px;height:15px;flex-basis:15px}.category .ui-icon svg{width:15px;height:15px}.engine-section{grid-column:1/-1;padding:8px 6px 4px;color:var(--muted);font-size:10px;font-weight:700;letter-spacing:.04em}.engine-section[data-divider]{border-top:1px solid var(--line);margin-top:5px;padding-top:10px}a{display:flex;align-items:center;gap:8px;min-height:39px;border-radius:9px;padding:5px 6px;text-decoration:none!important;white-space:nowrap;cursor:pointer;border:1px solid transparent}a:hover,a:focus-visible{background:var(--hover)}a[aria-current=page]{background:var(--hover);border-color:var(--line);cursor:default;color:var(--accent)}.mark{display:grid;place-items:center;width:26px;height:26px;flex:0 0 26px;color:#fff;border-radius:7px;font-weight:700;font-size:14px}.mark[data-small]{font-size:10px}.service-icon-wrap{position:relative;display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;border-radius:7px;overflow:hidden;background:var(--hover)}.service-icon{display:block;width:22px;height:22px;object-fit:contain;border-radius:4px}.service-icon-wrap .mark{width:26px;height:26px}.label{font-size:12px;font-weight:500}.current{margin-left:auto;font-size:10px;color:var(--accent)}
+      .categories{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:5px 0 8px}.category{display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--line);background:var(--bg);border-radius:7px;min-height:34px;padding:5px 2px;color:var(--muted);font-size:11px}.category[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--hover);font-weight:700}.category:hover{background:var(--hover)}nav{display:grid;gap:3px}.hint{font-size:10px;color:var(--muted);padding:6px 4px 2px;line-height:1.5;margin:0}.label{overflow:hidden;text-overflow:ellipsis}.ui-icon{display:inline-grid;place-items:center;width:17px;height:17px;flex:0 0 17px;color:var(--muted)}.ui-icon svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.category .ui-icon{width:15px;height:15px;flex-basis:15px}.category .ui-icon svg{width:15px;height:15px}.engine-section{grid-column:1/-1;padding:8px 6px 4px;color:var(--muted);font-size:10px;font-weight:700;letter-spacing:.04em}.engine-section[data-divider]{border-top:1px solid var(--line);margin-top:5px;padding-top:10px}a{display:flex;align-items:center;gap:8px;min-height:39px;border-radius:9px;padding:5px 6px;text-decoration:none!important;white-space:nowrap;cursor:pointer;border:1px solid transparent}a:hover,a:focus-visible{background:var(--hover)}a[aria-current=page]{background:var(--hover);border-color:var(--line);cursor:default;color:var(--accent)}.mark{display:grid;place-items:center;width:26px;height:26px;flex:0 0 26px;color:#fff;border-radius:7px;font-weight:700;font-size:14px}.mark[data-small]{font-size:10px}.service-icon-wrap{position:relative;display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;border-radius:7px;overflow:hidden;background:var(--hover)}.service-icon{display:block;width:22px;height:22px;flex:none;overflow:hidden}.service-icon-wrap .mark{width:26px;height:26px}.label{font-size:12px;font-weight:500}.current{margin-left:auto;font-size:10px;color:var(--accent)}
       :host([data-compact]){left:max(5px,env(safe-area-inset-left,0px))!important;top:auto!important;bottom:calc(105px + env(safe-area-inset-bottom,0px))!important;transform:none!important}.panel{max-height:calc(100dvh - 140px)}:host([data-compact]) .panel{width:192px}:host([data-compact]) .category{min-height:44px}:host([data-compact]) a{min-height:44px}:host([data-compact]) .close{width:44px;height:44px}
       .copy-query{width:100%;min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--hover);color:var(--accent);font-size:12px;margin-top:6px;padding:6px;}:host([data-compact]) .copy-query{min-height:44px}
       .category[data-group="4"]{grid-column:1/-1}.tools{display:grid;gap:6px}.tools button,.tools select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:6px;width:100%}.tools button{display:flex;align-items:center;gap:8px;text-align:left}.tools button .ui-icon,.tools a[data-tool="savecapture"] .ui-icon{color:var(--accent)}.tools button:hover{background:var(--hover)}.tools button:disabled{opacity:.5;cursor:default}.tools .tool-detail{border:1px solid var(--line);border-radius:8px;padding:6px;display:grid;gap:6px}.tools canvas{display:block;width:100%;height:auto;image-rendering:pixelated;background:white}.tools label,.tools output{font-size:11px;color:var(--muted)}.tools textarea{width:100%;min-height:78px;resize:vertical;font:11px/1.4 sans-serif;background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:5px}.tools [hidden]{display:none!important}.image-list{display:grid;gap:8px;max-height:280px;overflow:auto}.image-list img{width:100%;max-height:100px;object-fit:contain}.image-list a{white-space:normal;overflow-wrap:anywhere;display:block;font-size:11px}.tools input[type=range]{width:100%}
@@ -5819,12 +5862,7 @@ module.exports = QRCode;
     for(const engine of engines){
       if(engine.section){const section=document.createElement('div');section.className='engine-section';section.dataset.group=String(engine.group);if(engine.dividerBefore)section.dataset.divider='';section.textContent=engine.section;nav.append(section);}
       const a=document.createElement('a');a.dataset.engine=engine.id;a.referrerPolicy='no-referrer';if(engine.prefix)a.title=engine.label+' · Google 站点限定搜索';
-      const iconWrap=document.createElement('span');iconWrap.className='service-icon-wrap';
-      const icon=document.createElement('img');icon.className='service-icon';icon.alt='';icon.loading='lazy';icon.referrerPolicy='no-referrer';icon.decoding='async';
-      const mark=document.createElement('span');mark.className='mark';mark.textContent=engine.mark;mark.style.backgroundColor=engine.color;mark.setAttribute('aria-hidden','true');mark.hidden=true;if(engine.mark.length>1)mark.dataset.small='';
-      icon.addEventListener('error',()=>{icon.hidden=true;mark.hidden=false;},{once:true});
-      icon.src='https://www.google.com/s2/favicons?domain='+encodeURIComponent(engine.iconDomain||new URL(engine.url).hostname)+'&sz=64';
-      iconWrap.append(icon,mark);
+      const iconWrap=makeServiceIcon(engine);
       const label=document.createElement('span');label.className='label';label.textContent=engine.label;
       const current=document.createElement('span');current.className='current';current.textContent='当前';current.hidden=true;
       a.append(iconWrap,label,current);nav.append(a);links.set(engine.id,a);
